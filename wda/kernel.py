@@ -142,6 +142,13 @@ class Plugin:
     #: 一句话说明。清单和文档里展示。
     description: str = ""
 
+    #: 这个插件依赖哪些插槽。**声明了就必须在，缺了由 check() 报出来。**
+    #:
+    #: 为什么不是自动解析：真做依赖解析就得处理循环依赖、可选依赖、
+    #: 版本约束，那是插件市场的活。这里只回答一个问题 ——
+    #: 「挂上了但跑不动」的插件，是哪几个、缺什么。
+    requires: tuple[str, ...] = ()
+
     def __init__(self) -> None:
         if not self.slot:
             self.slot = _snake(type(self).__name__)
@@ -229,8 +236,8 @@ class Kernel:
         k = Kernel()
         await k.mount(DeepSeekModel())       # slot=model
         await k.mount(LocalLoop())            # slot=loop
-        k.mount_session(...)                  # 直接给一个实例
-        model = k.get("model")                # 按插槽名取
+        session = k.get("session")            # 按插槽名取
+        model = k.require("model")            # 取不到就抛
     """
 
     def __init__(self) -> None:
@@ -255,14 +262,26 @@ class Kernel:
         spec = _SLOT_BY_NAME.get(slot)
 
         if spec and not spec.multi and slot in self._slots:
-            old = self._slots[slot]
+            old = self._slots.pop(slot)
             log.info("插槽「%s」被 %s 替换（原 %s）",
-                     slot, plugin.name, old.name)
+                     slot, plugin.name, getattr(old, "name", old))
             await self._teardown(old)
             if old in self._mounted:
                 self._mounted.remove(old)
 
-        await plugin.setup(self)
+        # >> 先摘旧插件，再 setup 新的 <<
+        # 旧实现是「setup 成功后才覆盖槽位」：新插件 setup 抛错时，
+        # 槽里躺着的是**已经 teardown 过的旧插件**，调用方拿到的
+        # 是一个外壳还在、内部已经关掉的死对象 —— 比空槽更难查，
+        # 因为 has() 为真、get() 有值，所有「有没有装」的判断都不报警。
+        # 现在槽位在卸载旧插件时就清掉：替换失败 = 该槽暂时为空，
+        # 谁要用谁就按「缺插件」处理，不会静默用到一个废对象。
+        try:
+            await plugin.setup(self)
+        except BaseException:
+            log.error("插件 %s 挂载失败，插槽「%s」保持为空",
+                      getattr(plugin, "name", plugin), slot, exc_info=True)
+            raise
         if spec and spec.multi:
             self._slots.setdefault(slot, []).append(plugin)
         else:
@@ -372,9 +391,11 @@ class Kernel:
     def check(self) -> dict[str, Any]:
         """查缺依赖。**缺了要说得出是哪个、装什么能补。**
 
-        返回 ``{"ok": bool, "missing": [...], "loaded": {...}}``。
-        启动时调一次，把结果给用户看——比等第一次用某个功能时
-        报「没有 X」要好得多。
+        返回 ``{"ok": bool, "missing": [...], "unmet": [...], "loaded": {...}}``。
+
+        - ``missing``：必填插槽是空的（全局层次）。
+        - ``unmet``：插件**自己声明**的依赖没挂上（插件层次）。
+          这类插件挂是挂上了，一调就炸；启动时报出来比等第一次用到好。
         """
         missing = []
         for s in SLOTS:
@@ -384,9 +405,23 @@ class Kernel:
                     "title": s.title,
                     "fix": f"挂一个 {s.title} 插件（kernel.mount(...)）",
                 })
+        unmet = []
+        for p in self._mounted:
+            needs = tuple(getattr(p, "requires", ()) or ())
+            absent = [name for name in needs if name not in self._slots]
+            if absent:
+                titles = {s.name: s.title for s in SLOTS}
+                unmet.append({
+                    "plugin": getattr(p, "name", repr(p)),
+                    "slot": getattr(p, "slot", ""),
+                    "missing": absent,
+                    "fix": "先挂上：" + "、".join(
+                        f"{name}（{titles.get(name, '未声明插槽')}）" for name in absent),
+                })
         return {
-            "ok": not missing,
+            "ok": not missing and not unmet,
             "missing": missing,
+            "unmet": unmet,
             "loaded": {
                 slot: ([p.name for p in v] if isinstance(v, list) else [v.name])
                 for slot, v in self._slots.items()

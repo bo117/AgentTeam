@@ -219,9 +219,15 @@ if priv.is_file():
                {"工作区", "收件箱", "回传区", "回收站", "日志", "档案",
                 "记忆", "任务", "空间"} and d not in real}
     check("文档里提到的数据目录都真实存在", not missing, str(missing))
-    check("没有麦克风/录音这类功能（文档要说清没有）",
-          not any(x in (ROOT / "依赖.txt").read_text(encoding="utf-8")
-                  for x in ("sounddevice", "pyaudio", "pyrec")))
+    # 依赖清单以仓库里真实存在的文件为准。原版只读「依赖.txt」，
+    # 那份文档没跟源码一起交付时这条测试直接抛 FileNotFoundError ——
+    # 不是「有音频库」，而是「测试自己崩了」，等于白测。
+    dep_files = [p for p in (ROOT / "依赖.txt", ROOT / "requirements.txt",
+                             ROOT / "requirements-windows-build.txt") if p.is_file()]
+    dep_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in dep_files)
+    check("依赖清单可读（至少一份真实存在）", bool(dep_files), str([str(p) for p in dep_files]))
+    check("没有麦克风/录音这类功能（依赖清单里不该出现录音库）",
+          not any(x in dep_text.lower() for x in ("sounddevice", "pyaudio", "pyrec")))
 
 # ======================================================================
 section("8. 偏好写入：成功和失败都要返回")

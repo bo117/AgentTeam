@@ -291,6 +291,11 @@ async def bootstrap(extra: list[Any] | None = None) -> Kernel:
         # 他会以为是功能坏了。启动时报出来，他还能通过界面去修。
         log.warning("还有必填插槽是空的：%s",
                     "、".join(m["slot"] for m in chk["missing"]))
+        # 插件自己声明的依赖没挂上时同样要说出来：这类插件挂是挂上了，
+        # 一调就炸，比「根本没挂」更难查。
+        for row in chk.get("unmet", []):
+            log.warning("插件 %s 声明的依赖没挂上：%s（%s）",
+                        row["plugin"], "、".join(row["missing"]), row["fix"])
     log.info("内核就绪，挂载 %d 个插件：\n%s", len(k.mounted()), k.summary())
     return k
 
