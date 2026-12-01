@@ -1,0 +1,32 @@
+# Machine-local environment and runtime data
+/.venv/
+/venv/
+/.workbuddy/
+/outputs/
+/数据/
+/配置/配置.yaml
+/配置/config.yaml
+
+# Credentials, local overrides and generated artifacts
+.env
+.env.*
+!.env.example
+*.bak
+*.local
+*.log
+*.pid
+*.sqlite
+*.sqlite3
+*.db
+*.key
+*.pem
+*.pfx
+*.p12
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+/build/
+/dist/
