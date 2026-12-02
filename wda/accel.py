@@ -182,5 +182,14 @@ def csv_summary(path: str, group_by: str = "") -> dict[str, Any]:
     return report
 
 
+def fs_scan(root: str, min_bytes: int = 0, limit: int = 30) -> dict[str, Any]:
+    """返回 {"files","dirs","bytes","items":[{path,bytes}...]}，按体积倒序。"""
+    result = _ACCEL.call("fs.scan", root=root, min_bytes=int(min_bytes), limit=int(limit))
+    scan = result.get("scan")
+    if not isinstance(scan, dict):
+        raise AccelUnavailable("加速器返回里没有 scan")
+    return scan
+
+
 def close() -> None:
     _ACCEL.close()

@@ -39,6 +39,16 @@ def _resolve_root(args: dict, query: str) -> tuple[Path, float, int]:
 
 
 def _scan(root: Path, min_mb: float, limit: int) -> list[tuple[Path, float]]:
+    # 有大目录时先交给 Go 加速器：并发 stat、只回最大那几条。
+    # 拿不到就退回下面这段原有的 os.walk —— 功能不能因为没编译就消失。
+    try:
+        from wda import accel
+
+        if accel.available():
+            data = accel.fs_scan(str(root), min_bytes=int(min_mb * 1024 ** 2), limit=limit)
+            return [(Path(item["path"]), item["bytes"] / 1024 ** 2) for item in data["items"]]
+    except Exception:  # noqa: BLE001
+        pass
     out: list[tuple[Path, float]] = []
     try:
         for cur, _dirs, files in os.walk(root):

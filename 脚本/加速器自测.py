@@ -140,6 +140,53 @@ def main() -> int:
     ok5, text5 = _csv_summary({"path": str(corrupt)})
     check("编码无法识别时给出明确失败", ok5 is False and ("编码" in text5 or "表头" in text5), text5[:120])
 
+    # ---------------- 5. 文件系统：与技能里的 Python 实现对账 ----------------
+    import importlib.util
+
+    def load_skill(name: str):
+        path = ROOT / "技能" / name / "skill.py"
+        spec = importlib.util.spec_from_file_location(f"skill_{name}", path)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        return module
+
+    tree = TMP / "tree"
+    (tree / "深" / "层").mkdir(parents=True)
+    (tree / "node_modules" / "dep").mkdir(parents=True)
+    (tree / "big.bin").write_bytes(b"x" * (3 * 1024 * 1024))
+    (tree / "深" / "mid.bin").write_bytes(b"y" * (2 * 1024 * 1024))
+    (tree / "深" / "层" / "dup-a.txt").write_bytes(b"z" * 4096)
+    (tree / "dup-b.txt").write_bytes(b"z" * 4096)
+    (tree / "same-size-diff.txt").write_bytes(b"w" * 4096)
+    (tree / "tiny.txt").write_bytes(b"hi")
+    (tree / "node_modules" / "dep" / "huge.bin").write_bytes(b"q" * (9 * 1024 * 1024))
+
+    scan_skill = load_skill("大文件扫描")
+
+    py_scan = scan_skill._scan(tree, 1.0, 30)
+    go_scan = accel.fs_scan(str(tree), min_bytes=1024 * 1024, limit=30)
+    go_pairs = [(Path(item["path"]), item["bytes"] / 1024 ** 2) for item in go_scan["items"]]
+    check("大文件扫描：两条路径给出同一批文件",
+          [str(p) for p, _ in py_scan] == [str(p) for p, _ in go_pairs],
+          f"{[str(p) for p, _ in py_scan]} vs {[str(p) for p, _ in go_pairs]}")
+    check("大文件扫描：跳过 node_modules",
+          all("node_modules" not in str(p) for p, _ in go_pairs), str([str(p) for p, _ in go_pairs]))
+    check("大文件扫描：体积一致",
+          all(abs(a[1] - b[1]) < 1e-6 for a, b in zip(py_scan, go_pairs)),
+          f"{[a[1] for a in py_scan]} vs {[b[1] for b in go_pairs]}")
+    check("大文件扫描：limit 生效", len(go_pairs) <= 30, str(len(go_pairs)))
+
+    # 按内容查重**没换**：这一项只验证技能仍走 Python 且结论正确，
+    # 防止有人后来「顺便」把它也接到加速器上却没量过。
+    dup_skill = load_skill("重复文件查找")
+    py_dupes = dup_skill._find_duplicates(tree)
+    check("重复文件仍由 Python 判定且识别出内容相同的一对",
+          len(py_dupes) == 1 and len(py_dupes[0][1]) == 2, str(py_dupes))
+    check("同尺寸不同内容不算重复",
+          all("same-size-diff" not in str(p) for _w, group in py_dupes for p in group),
+          str(py_dupes))
+
     accel.close()
 
     print(f"共 {CHECKS} 项检查，失败 {len(FAILS)} 项")

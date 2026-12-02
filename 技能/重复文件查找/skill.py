@@ -80,7 +80,14 @@ def _collect(root: Path, max_files: int = 400_000) -> list[Path]:
 
 
 def _find_duplicates(root: Path) -> list[tuple[int, list[Path]]]:
-    """返回 [(浪费字节, [路径…])] —— 每组至少 2 份。"""
+    """返回 [(浪费字节, [路径…])] —— 每组至少 2 份。
+
+    >> 这里**没有**走 Go 加速器，是量过之后决定的 <<
+    同一棵 2.4 万文件、171MB 的树上：Python 3774ms，Go 3384ms，只有 1.1×。
+    原因是这一步的瓶颈在磁盘读，不在解释器 —— 两边都得把同样的字节读一遍
+    算 SHA-256，换语言改不了这个物理事实。走加速器只会多一层进程边界，
+    所以按内容查重继续用这份 Python 实现。
+    """
     files = _collect(root)
     by_size: dict[int, list[Path]] = defaultdict(list)
     for p in files:

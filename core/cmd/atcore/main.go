@@ -16,6 +16,7 @@ import (
 	"os"
 
 	"agentteam/core/internal/csvsum"
+	"agentteam/core/internal/fswalk"
 )
 
 type request struct {
@@ -24,14 +25,25 @@ type request struct {
 	Path    string `json:"path"`
 	GroupBy string `json:"group_by"`
 	Sample  int    `json:"sample"`
+	Root    string `json:"root"`
+	// 体积一律用字节传：调用方已经有精确字节数，换算成 MB 再换回去
+	// 会把 1024 字节这种门槛变成 0.0009765625 MB，误差落在门槛上。
+	MinBytes  int64 `json:"min_bytes"`
+	MaxBytes  int64 `json:"max_bytes"`
+	Limit     int   `json:"limit"`
+	MaxFiles  int   `json:"max_files"`
+	MaxGroups int   `json:"max_groups"`
 }
 
 type response struct {
-	ID     string          `json:"id"`
-	OK     bool            `json:"ok"`
-	Report *csvsum.Report  `json:"report,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	ID     string             `json:"id"`
+	OK     bool               `json:"ok"`
+	Report *csvsum.Report     `json:"report,omitempty"`
+	Scan   *fswalk.ScanResult `json:"scan,omitempty"`
+	Error  string             `json:"error,omitempty"`
 }
+
+const mb = 1024 * 1024
 
 func main() {
 	in := bufio.NewScanner(os.Stdin)
@@ -59,6 +71,13 @@ func main() {
 				continue
 			}
 			writeJSON(out, response{ID: req.ID, OK: true, Report: report})
+		case "fs.scan":
+			result, err := fswalk.Scan(req.Root, req.MinBytes, req.Limit)
+			if err != nil {
+				writeJSON(out, response{ID: req.ID, OK: false, Error: err.Error()})
+				continue
+			}
+			writeJSON(out, response{ID: req.ID, OK: true, Scan: &result})
 		default:
 			writeJSON(out, response{ID: req.ID, OK: false, Error: "未知操作：" + req.Op})
 		}
