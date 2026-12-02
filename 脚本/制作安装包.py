@@ -21,7 +21,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 VERSION = "0.7.3"
-INSTALLER_REVISION = 6
+INSTALLER_REVISION = 7
 DEVELOPER_URL = os.environ.get("AGENTTEAM_DEV_URL", "")
 APP_NAME = "Agent Team"
 MIN_FREE_BYTES = 5 * 1024 ** 3

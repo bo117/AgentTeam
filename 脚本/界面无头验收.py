@@ -24,6 +24,7 @@ SCREENSHOTS = {
     'workflows': OUTPUTS / '新版工作流.png',
     'workflow-settings': OUTPUTS / '工作流设置.png',
     'connectors': OUTPUTS / '新版连接器.png',
+    'provider': OUTPUTS / '模型供应商切换.png',
 }
 RESULT_JSON = OUTPUTS / '新版界面验收结果.json'
 
@@ -201,7 +202,10 @@ def make_probe(source: str, path: Path) -> None:
     if (u.startsWith('/api/sessions/detail')) return response({ok: true, history: [], session: {session_id: 'session-workflow-test', status: 'active'}});
     if (u.startsWith('/api/sessions?')) return response({items: [], active: ''});
     if (u.startsWith('/api/state')) return response(state);
-    if (u === '/api/settings' && options.method === 'POST') return {json: async () => ({ok: true})};
+    if (u === '/api/settings' && options.method === 'POST') {
+      (window.__settingsWrites ||= []).push(JSON.parse(options.body));
+      return response({ok: true});
+    }
     if (u === '/api/settings') return {json: async () => settings};
     if (u === '/api/catalog') return {json: async () => ({ok: true, summary: '测试能力', groups: []})};
     if (u === '/api/abort') {
@@ -234,8 +238,21 @@ def make_probe(source: str, path: Path) -> None:
   for (let i = 0; !ws() && i < 50; i++) await sleep(50);
   if (!ws()) throw new Error(window.__probeError || '应用未创建 WebSocket');
   await sleep(30);
-  const shot = location.hash.match(/^#shot-(chat|forum|thread|narrow|workflows|workflow-settings|connectors)$/)?.[1];
+  const shot = location.hash.match(/^#shot-(chat|forum|thread|narrow|workflows|workflow-settings|connectors|provider)$/)?.[1];
   if (shot) {
+    if (shot === 'provider') {
+      const settings = window.__uiTest.settings;
+      settings.ai = {provider:'deepseek', model:'deepseek-v4-pro', has_key:true, reasoning_effort:'high'};
+      settings.providers = [
+        {id:'deepseek', label:'DeepSeek 官方', models:[{id:'deepseek-v4-pro', reasoning_levels:['low','high','max']}]},
+        {id:'openai', label:'OpenAI'}, {id:'anthropic', label:'Anthropic'},
+        {id:'moonshot', label:'月之暗面 Kimi'}, {id:'zhipu', label:'智谱 GLM'},
+        {id:'dashscope', label:'阿里百炼 DashScope'}, {id:'hunyuan', label:'腾讯混元'},
+        {id:'minimax', label:'MiniMax'}, {id:'volcengine', label:'火山方舟'},
+      ];
+      q('#chip-model')?.click();
+      await sleep(150);
+    }
     if (shot === 'connectors') {
       q('#nav-primary button[data-view=mcp]')?.click();
       await sleep(600);
@@ -287,6 +304,61 @@ def make_probe(source: str, path: Path) -> None:
     && qa('#nav-primary button').some(b => (b.textContent || '').includes('工作流'))
     && !q('.sb-workspaces').open && !visible(q('#nav button')));
   check('连接状态来自当前传输', q('#workspace-link').dataset.state === 'online');
+  const pickerTrigger = q('#chip-model');
+  const testSettings = window.__uiTest.settings;
+  const initialProviders = testSettings.providers;
+  const initialAI = testSettings.ai;
+  testSettings.providers = [
+    {id:'deepseek', label:'DeepSeek 官方', models:[{id:'deepseek-test',reasoning_levels:['low','high','max']}]},
+    {id:'openai', label:'OpenAI', models:[{id:'gpt-test',label:'GPT 测试'}]},
+    {id:'custom', label:'自定义供应商', models:[]},
+  ];
+  testSettings.ai = {provider:'deepseek', model:'deepseek-test', has_key:true, reasoning_effort:'high'};
+  pickerTrigger.focus();
+  pickerTrigger.click();
+  await sleep(80);
+  const picker = q('#workspace-provider-dialog');
+  const bounds = rect(picker);
+  check('模型供应商弹窗始终居中且在窗口内', inside(picker) && picker.matches(':modal')
+    && Math.abs(bounds.left - (innerWidth - bounds.right)) < 2
+    && Math.abs(bounds.top - (innerHeight - bounds.bottom)) < 2,
+    bounds ? `${bounds.left},${bounds.top},${bounds.width},${bounds.height}` : '未找到弹窗');
+  const chooser = picker?.querySelector('select[name=model]');
+  const keyField = picker?.querySelector('input[name=secret]');
+  check('每个供应商有小标识，当前项选中且模型正确', picker?.querySelectorAll('.wp-provider-mark').length === 3
+    && picker.querySelector('input[name=provider]:checked')?.value === 'deepseek' && chooser?.value === 'deepseek-test');
+  check('支持推理时回显 High 并可保存 Max', picker?.querySelector('[data-level="high"]')?.getAttribute('aria-pressed') === 'true'
+    && !!picker.querySelector('[data-level="max"]'));
+  picker?.querySelector('[data-level="max"]')?.click();
+  picker?.querySelector('button[type=submit]')?.click();
+  await sleep(80);
+  check('Max 原样写入模型配置', window.__settingsWrites?.at(-1)?.ai?.reasoning_effort === 'max');
+  pickerTrigger.click();
+  await sleep(80);
+  const reopened = q('#workspace-provider-dialog');
+  const switchedKey = reopened?.querySelector('input[name=secret]');
+  const switchedModel = reopened?.querySelector('select[name=model]');
+  if (switchedKey) switchedKey.value = 'not-for-openai';
+  reopened?.querySelector('input[value=openai]')?.closest('label')?.click();
+  check('选择其他供应商时更新模型并清空上一家的密钥', switchedModel?.options[1]?.value === 'gpt-test' && switchedKey?.value === '');
+  check('未声明能力的模型不显示 Max', !reopened?.querySelector('[data-level="max"]'));
+  if (switchedModel) switchedModel.value = 'gpt-test';
+  reopened?.querySelector('button[type=submit]')?.click();
+  await sleep(80);
+  const write = window.__settingsWrites?.at(-1)?.ai;
+  check('保存发送所选供应商及模型，关闭后焦点还原', write?.provider === 'openai' && write?.model === 'gpt-test'
+    && !('api_key' in write) && !q('#workspace-provider-dialog') && document.activeElement === pickerTrigger);
+  testSettings.provider_locked = true;
+  pickerTrigger.click();
+  await sleep(80);
+  check('环境变量锁定供应商时不可切换', qa('#workspace-provider-dialog input[name=provider]').length === 3
+    && qa('#workspace-provider-dialog input[name=provider]').every(input => input.disabled));
+  q('#workspace-provider-dialog .wp-close')?.click();
+  await sleep(30);
+  check('右上角关闭按钮可直接退出弹窗', !q('#workspace-provider-dialog'));
+  delete testSettings.provider_locked;
+  testSettings.providers = initialProviders;
+  testSettings.ai = initialAI;
   const ex = q('.workspace-example'), exInput = q('#input');
   ex?.click();
   check('示例只填草稿，不发送', exInput.value === ex?.dataset.example && window.__uiTest.sent.length === 0 && document.activeElement === exInput);

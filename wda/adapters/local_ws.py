@@ -415,7 +415,7 @@ class LocalWSAdapter(MessageAdapter):
         adapter = self
         update_token = uuid.uuid4().hex
         update_lock = asyncio.Lock()
-        from ..updater import check_release, is_desktop
+        from ..updater import check_release, installed_version, is_desktop
 
         async def fetch_desktop_release():
             try:
@@ -1651,6 +1651,9 @@ class LocalWSAdapter(MessageAdapter):
                                 "context_window": m.context_window,
                                 "vision": m.vision,
                                 "recommended": m.recommended,
+                                "reasoning_levels": ["low", "high", "max"] if (
+                                    p.id == "deepseek" and m.id in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
+                                ) else [],
                             }
                             for m in p.models if m.chat_capable
                         ],
@@ -1716,7 +1719,7 @@ class LocalWSAdapter(MessageAdapter):
                 checkpoint = saved["work"]
             except (OSError, ValueError, KeyError, TypeError):
                 pass
-            return Response.json({"token": update_token, "checkpoint": checkpoint},
+            return Response.json({"token": update_token, "checkpoint": checkpoint, "current": installed_version()},
                                  headers=[("Cache-Control", "no-store")])
 
         @app.post("/api/updates/checkpoint")

@@ -13,10 +13,9 @@
 2. **Edge --app 兜底**：WebView2 不可用时用 Edge 的应用模式，
    同样没有浏览器控件；仍有 Edge 进程，但不给用户一个可乱输网址的地址栏。
 
-关闭即退出
+托盘与退出
 ----------
-窗口关闭时向本机 `/api/quit` 发一条请求，让服务端做完整清理后退出。
-不这么做的话，窗口关了服务还在后台跑，用户再双击就是「端口被占用」。
+原生窗口关闭到托盘；从托盘退出时通知服务端清理。托盘不可用时仍直接退出。
 """
 
 from __future__ import annotations
@@ -98,10 +97,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if _edge_app(url) else 1
 
     try:
+        from .desktop import attach_tray, set_app_user_model_id
+
+        set_app_user_model_id()
         window = webview.create_window(
             TITLE, url, width=1440, height=920, min_size=(1024, 700),
             text_select=True,
         )
+
+        attach_tray(window)
 
         def _closed(*_args: object) -> None:
             _ask_quit(url)

@@ -59,6 +59,23 @@ def set_app_user_model_id() -> None:
         log.debug("设置任务栏身份失败（忽略）")
 
 
+_WINDOW_MARK = "AgentTeam.Desktop.Window"
+
+
+def _window_mark_api():
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetPropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
+    user32.GetPropW.restype = wintypes.HANDLE
+    user32.SetPropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR, wintypes.HANDLE)
+    user32.SetPropW.restype = wintypes.BOOL
+    user32.RemovePropW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
+    user32.RemovePropW.restype = wintypes.HANDLE
+    return user32
+
+
 def focus_existing_window() -> bool:
     """把已经打开的「Agent Team」窗口带到前台。找不到返回 False。
 
@@ -67,17 +84,19 @@ def focus_existing_window() -> bool:
     try:
         import win32con
         import win32gui
-    except ImportError:
+        user32 = _window_mark_api()
+    except (ImportError, OSError):
         return False
 
     hits: list[int] = []
 
     def _collect(hwnd, _extra):
         try:
-            if not win32gui.IsWindowVisible(hwnd):
-                return
             title = win32gui.GetWindowText(hwnd) or ""
-            if "Agent Team" in title:
+            # 隐藏到托盘的窗口只能按原生窗口标记找，不能匹配浏览器标题。
+            if user32.GetPropW(hwnd, _WINDOW_MARK) or (
+                win32gui.IsWindowVisible(hwnd) and title == "Agent Team"
+            ):
                 hits.append(hwnd)
         except Exception:  # noqa: BLE001
             return
@@ -94,14 +113,105 @@ def focus_existing_window() -> bool:
     try:
         if win32gui.IsIconic(hwnd):
             win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+        elif not win32gui.IsWindowVisible(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
         win32gui.SetForegroundWindow(hwnd)
-    except Exception:  # noqa: BLE001
-        # 前台切换有系统限制，失败也至少把窗口还原出来
-        try:
-            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-        except Exception:  # noqa: BLE001
-            pass
+    except Exception:  # Windows 可能拒绝抢占前台
+        log.debug("恢复已有窗口未完全成功", exc_info=True)
     return True
+
+
+def attach_tray(window) -> None:
+    """在 WinForms 窗口线程上注册系统托盘，失败时保留原关闭行为。"""
+    if os.name != "nt":
+        return
+
+    def setup() -> None:
+        form = window.native
+        tray = menu = icon = None
+        owns_icon = exiting = False
+        registered = False
+        hwnd = None
+        user32 = None
+        try:
+            from System.Drawing import Icon, SystemIcons
+            from System.Windows.Forms import (
+                CloseReason, ContextMenuStrip, FormWindowState, NotifyIcon,
+                ToolStripMenuItem, MouseButtons,
+            )
+
+            def show(*_) -> None:
+                form.Show()
+                if form.WindowState == FormWindowState.Minimized:
+                    form.WindowState = FormWindowState.Normal
+                form.Activate()
+
+            def exit_app(*_) -> None:
+                nonlocal exiting
+                exiting = True
+                form.Close()
+
+            def hide_on_close(_sender, event) -> None:
+                if registered and not exiting and event.CloseReason == CloseReason.UserClosing:
+                    form.Hide()
+                    event.Cancel = True
+
+            def dispose(*_) -> None:
+                nonlocal registered
+                if not registered:
+                    return
+                registered = False
+                if user32 is not None and hwnd is not None:
+                    user32.RemovePropW(hwnd, _WINDOW_MARK)
+                tray.Dispose()
+                menu.Dispose()
+                if owns_icon:
+                    icon.Dispose()
+
+            tray = NotifyIcon()
+            menu = ContextMenuStrip()
+            open_item = ToolStripMenuItem("打开 Agent Team")
+            exit_item = ToolStripMenuItem("退出 Agent Team")
+            open_item.Click += show
+            exit_item.Click += exit_app
+            menu.Items.Add(open_item)
+            menu.Items.Add(exit_item)
+            if ICON.is_file():
+                icon = Icon(str(ICON))
+                owns_icon = True
+                form.Icon = icon
+            else:
+                icon = SystemIcons.Application
+            tray.Icon = icon
+            tray.Text = "Agent Team"
+            tray.ContextMenuStrip = menu
+
+            def on_click(_sender, event) -> None:
+                if event.Button == MouseButtons.Left:
+                    show()
+
+            tray.MouseClick += on_click
+            form.FormClosing += hide_on_close
+            form.FormClosed += dispose
+            tray.Visible = True
+            registered = True
+            try:
+                user32 = _window_mark_api()
+                hwnd = form.Handle.ToInt64()
+                if not user32.SetPropW(hwnd, _WINDOW_MARK, 1):
+                    log.warning("未能标记托盘窗口；可从托盘恢复")
+            except Exception:
+                log.debug("未能标记托盘窗口", exc_info=True)
+        except Exception:
+            log.warning("无法创建系统托盘；关闭仍会退出", exc_info=True)
+            if tray is not None:
+                tray.Dispose()
+            if menu is not None:
+                menu.Dispose()
+            if owns_icon:
+                icon.Dispose()
+
+    window.events.before_show += setup
 
 
 def available() -> tuple[bool, str]:
@@ -323,6 +433,8 @@ def run_window(url: str, *, title: str = "Agent Team",
         text_select=True,      # 允许选中文字（否则用户复制不了回复）
         confirm_close=False,
     )
+
+    attach_tray(window)
 
     def _on_closed() -> None:
         log.info("窗口已关闭，退出。")

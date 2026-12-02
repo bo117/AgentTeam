@@ -5761,7 +5761,15 @@ body{ background:#f5f7fa; color:#263445; }
 #desktop-update { align-self:start; border:0; background:none; color:#394f61; padding:5px 8px; font-size:12px; cursor:pointer; }
 #desktop-update:hover { background:#e0e8ee; border-radius:5px; }
 #desktop-update.has-update::after { content:""; display:inline-block; width:6px; height:6px; margin-left:5px; border-radius:50%; background:#49667d; vertical-align:middle; }
-#desktop-update-dialog { max-width:min(440px,calc(100vw - 32px)); width:100%; padding:22px; border:1px solid #d6dfe6; border-radius:12px; background:#fff; color:#243746; }
+#desktop-update-dialog { position:fixed; inset:0; margin:auto; max-width:min(440px,calc(100vw - 32px)); width:100%; max-height:calc(100% - 32px); overflow:auto; padding:22px; border:1px solid #d6dfe6; border-radius:12px; background:#fff; color:#243746; }
+#desktop-update-current { margin-bottom:8px; font-weight:600; }
+#workspace-provider-dialog .wp-intro { margin:5px 0 0; }
+#workspace-provider-dialog .wp-reason { margin-top:14px; }
+#workspace-provider-dialog .wp-levels { display:flex; flex-wrap:wrap; gap:6px; }
+#workspace-provider-dialog .wp-level { flex:1 0 74px; min-height:44px; padding:6px; border:1px solid var(--wp-line); border-radius:8px; background:var(--wp-field); color:var(--wp-fg); cursor:pointer; }
+#workspace-provider-dialog .wp-level[aria-pressed=true] { border-color:var(--wp-accent); background:var(--wp-active); }
+#workspace-provider-dialog .wp-level small { display:block; color:var(--wp-muted); font-size:10px; }
+#workspace-provider-dialog .wp-reason p { margin:6px 0 0; }
 #desktop-update-dialog::backdrop { background:#17273255; }
 #desktop-update-dialog h2 { margin:0 0 12px; font-size:19px; }
 #desktop-update-dialog .update-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:18px; }
@@ -5786,13 +5794,52 @@ body{ background:#f5f7fa; color:#263445; }
 .workspace-start p { font-size:14px; color:#4e6678; margin:0 0 20px; }
 .workspace-start button { margin:0 6px 6px 0; }
 .workspace-model { margin-left:8px; }
-#workspace-provider-dialog { width:min(460px,calc(100vw - 32px)); border:1px solid #d6dfe6; border-radius:14px; padding:22px; color:#213848; background:#fff; }
-#workspace-provider-dialog::backdrop { background:#17314466; }
-#workspace-provider-dialog h2 { margin:0 0 12px; }
-#workspace-provider-dialog label { display:grid; gap:5px; margin:12px 0; font-size:13px; }
-#workspace-provider-dialog input, #workspace-provider-dialog select { padding:8px; border:1px solid #b6c6d2; border-radius:6px; width:100%; }
-#workspace-provider-dialog p { color:#4e6678; }
-#workspace-provider-dialog .actions { display:flex; gap:8px; flex-wrap:wrap; }
+#workspace-provider-dialog {
+  --wp-bg: #fcfaf7; --wp-fg: #282320; --wp-muted: #6d635c;
+  --wp-line: #dfd7cf; --wp-field: #fffdfa; --wp-hover: #f1ece6;
+  --wp-active: #f8e8db; --wp-accent: #9b431b; --wp-button: #9b431b;
+  position: fixed; inset: 0; margin: auto; width: min(560px, calc(100% - 32px));
+  max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
+  padding: clamp(14px, 3vw, 24px); border: 1px solid var(--wp-line); border-radius: 16px;
+  color: var(--wp-fg); background: var(--wp-bg); box-shadow: 0 20px 64px #2519103d;
+}
+@media (prefers-color-scheme: dark) {
+  #workspace-provider-dialog {
+    --wp-bg: #211e1c; --wp-fg: #f6ede5; --wp-muted: #c3b6ac;
+    --wp-line: #50443b; --wp-field: #2a2522; --wp-hover: #37302a;
+    --wp-active: #493023; --wp-accent: #ffb488; --wp-button: #9b431b;
+  }
+}
+#workspace-provider-dialog::backdrop { background: #21191680; }
+#workspace-provider-dialog h2 { font-size: 20px; line-height: 1.25; }
+#workspace-provider-dialog .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+#workspace-provider-dialog .wp-close { width: 36px; height: 36px; flex: none; padding: 0; font-size: 20px; }
+#workspace-provider-dialog fieldset { min-width: 0; border: 0; }
+#workspace-provider-dialog legend, #workspace-provider-dialog label:not(.wp-option) { font-size: 13px; font-weight: 600; }
+#workspace-provider-dialog legend { margin-bottom: 6px; }
+#workspace-provider-dialog label:not(.wp-option) { display: grid; gap: 6px; min-width: 0; }
+#workspace-provider-dialog .wp-options { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: min(185px, 29vh); overflow: auto; padding: 3px; overscroll-behavior: contain; }
+#workspace-provider-dialog .wp-option { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px; padding: 6px 8px; font-size: 13px; cursor: pointer; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); }
+#workspace-provider-dialog .wp-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#workspace-provider-dialog .wp-option:hover { background: var(--wp-hover); }
+#workspace-provider-dialog .wp-option:has(:checked) { background: var(--wp-active); border-color: var(--wp-accent); }
+#workspace-provider-dialog .wp-option:has(:disabled) { cursor: default; }
+#workspace-provider-dialog .wp-option:has(:disabled:not(:checked)) { opacity: .65; }
+#workspace-provider-dialog .wp-option:has(:focus-visible), #workspace-provider-dialog :is(button, select, input):focus-visible { outline: 2px solid var(--wp-accent); outline-offset: 1px; }
+#workspace-provider-dialog .wp-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-provider-mark { display: inline-grid; place-items: center; flex: 0 0 23px; width: 23px; height: 23px; border-radius: 6px; color: #fff; background: var(--wp-mark, #5c5753); font: 700 9px/1 system-ui,sans-serif; letter-spacing: -.2px; }
+#workspace-provider-dialog .wp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+#workspace-provider-dialog :is(input[type=password], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
+#workspace-provider-dialog p { margin: 10px 0 13px; font-size: 12px; color: var(--wp-muted); }
+#workspace-provider-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+#workspace-provider-dialog .btn.s { color: var(--wp-fg); background: var(--wp-hover); }
+#workspace-provider-dialog .btn.p { color: #fff; background: var(--wp-button); border-color: var(--wp-button); }
+@media (max-width: 460px) {
+  #workspace-provider-dialog .wp-fields { grid-template-columns: 1fr; }
+}
+@media (max-width: 330px) {
+  #workspace-provider-dialog .wp-options { grid-template-columns: 1fr; }
+}
 /* Workspace surfaces: paper canvas, ink text, one warm accent, no ornamental cards. */
 :root {
   --desk-paper:#fbfaf7; --desk-side:#f2efe9; --desk-sheet:#fff;
@@ -10448,6 +10495,21 @@ function renderAskCard(a) {
   }
 
   /* ---------------------------------------------------- 模型快速选择器 */
+  function providerMark(id, label) {
+    const marks = {
+      deepseek: ['DS', '#3152b9'], anthropic: ['Cl', '#9b462e'], openai: ['OA', '#2e3534'],
+      moonshot: ['K', '#34345b'], zhipu: ['GLM', '#4d4bbb'], minimax: ['MM', '#a14845'],
+      dashscope: ['Q', '#5b41aa'], hunyuan: ['混', '#2465a2'], volcengine: ['方', '#214ba5'],
+      sensenova: ['商', '#51449f'], stepfun: ['阶', '#2b568c'], siliconflow: ['硅', '#196b63'],
+      gemini: ['G', '#3056ab'], google: ['G', '#3056ab'], ollama: ['OL', '#403d39'],
+    };
+    const [text, color] = Object.hasOwn(marks, id) ? marks[id] : [Array.from(String(label || id || 'AI').trim()).slice(0, 2).join('').toUpperCase(), '#5c5753'];
+    const mark = el('span', 'wp-provider-mark', text);
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.setProperty('--wp-mark', color);
+    return mark;
+  }
+
   async function openWorkspaceProvider(preferred) {
     try {
       await loadSettings();
@@ -10464,47 +10526,126 @@ function renderAskCard(a) {
     if ($('workspace-provider-dialog')) return;
     const dialog = el('dialog');
     dialog.id = 'workspace-provider-dialog';
+    dialog.setAttribute('aria-labelledby', 'workspace-provider-title');
     dialog.innerHTML = `
-      <h2>连接与切换模型</h2>
+      <header class="wp-head">
+        <div><h2 id="workspace-provider-title">连接与切换模型</h2><p class="wp-intro">选择供应商、模型和推理档位。保存后用于后续对话。</p></div>
+        <button type="button" class="btn s wp-close" aria-label="关闭模型切换" data-close autofocus>×</button>
+      </header>
       <form>
-        <label>供应商<select name="provider"></select></label>
-        <label>模型<select name="model"></select></label>
-        <label>API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
+        <fieldset><legend>模型供应商</legend><div class="wp-options"></div></fieldset>
+        <div class="wp-fields">
+          <label>模型<select name="model"></select></label>
+          <label>API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <fieldset class="wp-reason"><legend>推理档位</legend><div class="wp-levels"></div><p class="wp-level-help" role="status"></p></fieldset>
         <p id="workspace-provider-status" role="status"></p>
         <div class="actions">
+          <button type="button" class="btn s" data-close>取消</button>
           <button type="submit" class="btn p">保存并使用</button>
-          <button type="button" class="btn s" data-close>关闭</button>
         </div>
       </form>`;
+    const trigger = document.activeElement;
     const form = dialog.querySelector('form');
-    const {provider, model, secret} = form.elements;
-    const status = dialog.querySelector('[role="status"]');
+    const {model, secret} = form.elements;
+    const status = dialog.querySelector('#workspace-provider-status');
+    const levelsBox = dialog.querySelector('.wp-levels');
+    const levelsHelp = dialog.querySelector('.wp-level-help');
+    const levels = {'': ['自动', '模型默认'], low: ['Low', '更快'], high: ['High', '深入分析'], max: ['Max', '复杂任务']};
+    let effort = '';
+    let effortSupported = false;
+    let effortChanged = false;
+    const renderEffort = () => {
+      const known = item => typeof item === 'object' && item && Array.isArray(item.reasoning_levels);
+      const models = selected?.models || [];
+      const effective = model.value || models.find(item => item?.recommended)?.id;
+      const entry = models.find(item => known(item) && item.id === effective);
+      const listed = entry?.reasoning_levels?.filter(level => level && Object.hasOwn(levels, level)) || [];
+      effortSupported = listed.length > 0;
+      if (!listed.includes(effort)) effort = '';
+      levelsBox.replaceChildren();
+      for (const value of ['', ...listed]) {
+        const [title, description] = levels[value];
+        const button = el('button', 'wp-level', title);
+        button.type = 'button';
+        button.dataset.level = value;
+        button.setAttribute('aria-pressed', String(effort === value));
+        button.append(el('small', null, description));
+        button.onclick = () => {
+          effort = value;
+          effortChanged = true;
+          for (const node of levelsBox.children) node.setAttribute('aria-pressed', String(node === button));
+        };
+        levelsBox.append(button);
+      }
+      levelsHelp.textContent = effortSupported
+        ? '高档位通常耗时更长，也可能用掉更多推理额度。'
+        : '该模型未声明可选推理档位，使用模型默认值。';
+    };
+    model.addEventListener('change', () => {
+      effort = '';
+      effortChanged = true;
+      renderEffort();
+    });
     const names = {anthropic: 'Claude · Anthropic', openai: 'GPT · OpenAI'};
-    const providers = [...settings.providers].sort((a, b) => Number(!names[a.id]) - Number(!names[b.id]));
-    for (const item of providers) provider.add(new Option(names[item.id] || item.label, item.id));
-    provider.value = settings.provider_locked ? current.provider : (preferred || current.provider || providers[0].id);
-    provider.disabled = !!settings.provider_locked;
+    const alias = id => Object.hasOwn(names, id) ? names[id] : '';
+    const providers = [...settings.providers].sort((a, b) => Number(!alias(a.id)) - Number(!alias(b.id)));
+    const locked = !!settings.provider_locked;
+    const requested = locked ? current.provider : (preferred || current.provider);
+    let selected = providers.find(item => item.id === requested) || (locked ? null : providers[0]);
+    const optionsBox = dialog.querySelector('.wp-options');
+    for (const item of providers) {
+      const label = alias(item.id) || item.label || item.id;
+      const option = el('label', 'wp-option');
+      option.title = label;
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'provider';
+      radio.value = item.id;
+      radio.checked = item === selected;
+      radio.disabled = locked;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        selected = item;
+        effortChanged = true;
+        refreshChoices();
+      });
+      option.append(radio, providerMark(item.id, label), el('span', 'wp-option-name', label));
+      optionsBox.appendChild(option);
+    }
+    const submit = form.querySelector('[type="submit"]');
     const refreshChoices = () => {
-      const entry = providers.find(item => item.id === provider.value);
-      if (!entry) return;
+      const entry = selected;
+      submit.disabled = !entry;
+      model.disabled = secret.disabled = !entry;
       model.replaceChildren(new Option('跟随供应商推荐', ''));
-      for (const item of entry.models || []) model.add(new Option(item.label || item.id, item.id));
+      secret.value = '';
+      secret.placeholder = '留空使用已保存的密钥';
+      effort = entry?.id === current.provider && !effortChanged ? String(current.reasoning_effort || '').toLowerCase() : '';
+      if (!entry) {
+        renderEffort();
+        status.textContent = '环境变量指定的供应商不在列表中，当前不可切换。';
+        return;
+      }
+      for (const item of entry.models || []) {
+        const id = typeof item === 'string' ? item : item.id;
+        if (id) model.add(new Option(item.label || id, id));
+      }
       if (entry.id === current.provider && current.model) {
         if (![...model.options].some(item => item.value === current.model)) model.add(new Option(current.model, current.model));
         model.value = current.model;
       }
-      secret.value = '';
-      secret.placeholder = '留空时使用该供应商已保存的密钥';
-      status.textContent = provider.disabled ? '模型环境变量正在生效。' : '首次连接本供应商时，请填写对应的 API 密钥。';
+      renderEffort();
+      status.textContent = locked ? '模型供应商由环境变量指定。' : '首次连接时，请填写所选供应商的 API 密钥。';
     };
-    provider.onchange = refreshChoices;
     form.onsubmit = async event => {
       event.preventDefault();
-      const submit = form.querySelector('[type="submit"]');
-      const data = {provider: provider.value, model: model.value};
+      if (!selected || submit.disabled) return;
+      const data = {provider: selected.id, model: model.value};
+      if (effortChanged || effortSupported) data.reasoning_effort = effort;
       if (secret.value.trim()) {
         data.api_key = secret.value.trim();
-        if (names[provider.value]) {
+        if (alias(selected.id)) {
           data.base_url = '';
           data.protocol = '';
         }
@@ -10515,7 +10656,7 @@ function renderAskCard(a) {
         await api('/api/settings', {method:'POST', body:{ai:data}});
         await loadSettings();
         await refresh();
-        if (ST.settings?.ai?.has_key) dialog.close();
+        if (ST.settings?.ai?.has_key) closePicker();
         else status.textContent = '已选择模型。请填写这个供应商的 API 密钥以启用在线对话。';
       } catch (error) {
         status.textContent = error.message || '保存失败';
@@ -10523,11 +10664,21 @@ function renderAskCard(a) {
         submit.disabled = false;
       }
     };
-    dialog.querySelector('[data-close]').onclick = () => dialog.close();
-    dialog.onclose = () => { secret.value = ''; dialog.remove(); };
+    const closePicker = () => {
+      if (dialog.open) dialog.close();
+      secret.value = '';
+      dialog.remove();
+      if (trigger?.isConnected) trigger.focus({preventScroll: true});
+    };
+    dialog.querySelectorAll('[data-close]').forEach(button => { button.onclick = closePicker; });
+    dialog.oncancel = event => { event.preventDefault(); closePicker(); };
     document.body.appendChild(dialog);
     refreshChoices();
     dialog.showModal();
+    const active = optionsBox.querySelector(':checked')?.closest('.wp-option');
+    if (active && active.offsetTop + active.offsetHeight > optionsBox.clientHeight) {
+      optionsBox.scrollTop = active.offsetTop + active.offsetHeight - optionsBox.clientHeight + 3;
+    }
   }
 
   function openModelQuickPopover(anchor) {
@@ -15676,11 +15827,12 @@ const EFF_DESC = [
   let desktopUpdateToken = '';
   let desktopUpdateBusy = false;
   let desktopCheck = null;
+  let desktopCurrent = '';
   const updateEntry = $('desktop-update');
   const updateDialog = document.createElement('dialog');
   updateDialog.id = 'desktop-update-dialog';
   updateDialog.setAttribute('aria-labelledby', 'desktop-update-title');
-  updateDialog.innerHTML = '<h2 id="desktop-update-title">桌面更新</h2>'
+  updateDialog.innerHTML = '<h2 id="desktop-update-title">版本与更新</h2><p id="desktop-update-current"></p>'
     + '<p id="desktop-update-status" role="status"></p><p id="desktop-update-level" hidden></p>'
     + '<p id="desktop-update-notes" hidden></p><div class="update-actions">'
     + '<button class="btn s" type="button" id="desktop-update-later">关闭</button>'
@@ -15698,10 +15850,12 @@ const EFF_DESC = [
     const level = $('desktop-update-level'), notes = $('desktop-update-notes');
     level.hidden = !available;
     notes.hidden = !available || !release.notes;
+    if (release?.current) desktopCurrent = release.current;
+    $('desktop-update-current').textContent = desktopCurrent ? '当前版本 ' + desktopCurrent : '当前版本暂不可用';
     if (!release) return;
     $('desktop-update-status').textContent = available
-      ? '当前版本 ' + release.current + '，可更新到 ' + release.latest
-      : '当前版本 ' + release.current + ' 已是最新版本。';
+      ? '可更新到 ' + release.latest
+      : '更新源版本 ' + release.latest + '，没有比当前版本更新的安装包。';
     level.dataset.level = release.level;
     level.textContent = {minor:'次要更新', normal:'普通更新', security:'重大安全补丁'}[release.level] || '普通更新';
     notes.textContent = release.notes || '';
@@ -15725,8 +15879,9 @@ const EFF_DESC = [
 
   function openDesktopUpdate() {
     if (!updateDialog.open) updateDialog.showModal();
-    if (desktopRelease) showDesktopRelease(desktopRelease);
-    else if (desktopCheck) $('desktop-update-status').textContent = '正在检查更新…';
+    showDesktopRelease(desktopRelease);
+    if (desktopRelease) return;
+    if (desktopCheck) $('desktop-update-status').textContent = '正在检查更新…';
     else checkDesktopUpdate(true);
   }
 
@@ -15765,6 +15920,8 @@ const EFF_DESC = [
     try {
       const data = await api('/api/updates/checkpoint');
       desktopUpdateToken = data.token;
+      desktopCurrent = data.current || '';
+      updateEntry.textContent = desktopCurrent ? desktopCurrent + ' · 更新' : '版本与更新';
       updateEntry.hidden = false;
       checkDesktopUpdate(false);
       const work = data.checkpoint;

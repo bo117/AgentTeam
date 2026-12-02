@@ -1253,9 +1253,19 @@ def _register_gui_actions() -> None:
         return
 
     try:
-        import pyautogui  # noqa: F401
-        import win32gui  # noqa: F401
-    except ImportError as exc:
+        # >> 这里只查「装没装」，不真的 import <<
+        # 原来这两行是真 import：pyautogui 一条链带进 mouseinfo → pymsgbox →
+        # tkinter（28ms），pyrect → doctest → pdb（62ms），实测启动白扔 ~290ms，
+        # 而这段代码只是想知道「能不能注册鼠标键盘动作」。
+        # find_spec 只查安装位置，不执行模块代码；真正用到时 gui_ops 里
+        # 那些函数级 import 再加载 —— 功能一个不少，冷启动省下来。
+        import importlib.util
+
+        for module_name in ("pyautogui", "win32gui"):
+            if importlib.util.find_spec(module_name) is None:
+                log.info("电脑操控能力未启用（缺依赖）：%s", module_name)
+                return
+    except (ImportError, ValueError) as exc:
         log.info("电脑操控能力未启用（缺依赖）：%s", exc)
         return
     ACTIONS.update(gui_ops.ACTIONS)
