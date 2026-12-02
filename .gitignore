@@ -6,6 +6,8 @@
 /数据/
 /配置/配置.yaml
 /配置/config.yaml
+# Go 加速器构建产物：由 脚本/构建加速器.py 生成，不进版本库
+/core/bin/
 
 # Credentials, local overrides and generated artifacts
 .env

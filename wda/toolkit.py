@@ -798,8 +798,47 @@ def _csv_summary(args: dict[str, Any]) -> tuple[bool, str]:
         return False, f"CSV 文件不存在：{path}"
     if path.suffix.lower() != ".csv":
         return False, "这个工具只接受 .csv 文件。"
-    if path.stat().st_size > 5 * 1024 * 1024:
-        return False, "CSV 超过 5MB，请先拆分。"
+    group_by = str(args.get("group_by") or "").strip()
+    size = path.stat().st_size
+    if size > BIG_CSV_BYTES:
+        # >> 超过 5MB 交给 Go 加速器 <<
+        # 纯 Python 这条路要 read_text 整份读进内存再逐行建 dict，
+        # 500MB 的表会直接把进程撑爆，所以原来干脆拒绝。
+        # 加速器是流式的：内存只和列数有关，行数再大也只是多读几秒。
+        # 拿不到加速器就如实说清楚怎么补，不假装成功。
+        from . import accel
+
+        try:
+            report = accel.csv_summary(str(path), group_by)
+        except accel.AccelError as exc:
+            return False, str(exc)
+        except accel.AccelUnavailable as exc:
+            log.warning("大 CSV 没有可用加速器：%s", exc)
+            return False, (f"CSV 超过 {BIG_CSV_BYTES // (1024 * 1024)}MB，"
+                           f"本地加速器不可用（{exc}）。"
+                           "先运行 脚本/构建加速器.py，或把文件拆小。")
+        return True, json.dumps(report, ensure_ascii=False)
+    try:
+        report = _csv_report_python(path, group_by)
+    except ValueError as exc:
+        return False, str(exc)
+    return True, json.dumps(report, ensure_ascii=False)
+
+
+#: 超过这个体积就走加速器。低于它的文件继续用纯 Python：
+#: 这一档本来就只要几十毫秒，为它起进程反而更慢。
+BIG_CSV_BYTES = 5 * 1024 * 1024
+
+#: 纯 Python 路径最多看这么多行；超过就标 truncated。
+CSV_SAMPLE_ROWS = 10_000
+
+
+def _csv_report_python(path, group_by: str = "", limit_rows: int = CSV_SAMPLE_ROWS) -> dict[str, Any]:
+    """纯 Python 汇总。返回 report 字典；group_by 不合法时抛 ValueError。
+
+    抽成独立函数是为了让加速器能拿同一份实现做等价性对照：
+    两条路径喂同一个文件，字段和取整必须完全一致。
+    """
     text = ""
     for encoding in ("utf-8-sig", "gbk", "cp936"):
         try:
@@ -808,15 +847,15 @@ def _csv_summary(args: dict[str, Any]) -> tuple[bool, str]:
         except (UnicodeDecodeError, LookupError):
             continue
     if not text:
-        return False, "CSV 为空或编码无法识别。"
+        raise ValueError("CSV 为空或编码无法识别。")
     reader = csv.DictReader(text.splitlines())
     fields = list(reader.fieldnames or [])
     if not fields:
-        return False, "CSV 没有表头。"
+        raise ValueError("CSV 没有表头。")
     rows = []
-    for index, row in enumerate(reader, 2):
+    for row in reader:
         rows.append(row)
-        if len(rows) >= 10_000:
+        if len(rows) >= limit_rows:
             break
     numeric: dict[str, list[float]] = {name: [] for name in fields}
     for row in rows:
@@ -847,12 +886,11 @@ def _csv_summary(args: dict[str, Any]) -> tuple[bool, str]:
             break
     report: dict[str, Any] = {
         "path": str(path), "columns": fields, "rows": len(rows), "numeric": stats,
-        "negative_rows": negatives, "truncated": len(rows) >= 10_000,
+        "negative_rows": negatives, "truncated": len(rows) >= limit_rows,
     }
-    group_by = str(args.get("group_by") or "").strip()
     if group_by:
         if group_by not in fields:
-            return False, "group_by 不在 CSV 列中：" + "、".join(fields)
+            raise ValueError("group_by 不在 CSV 列中：" + "、".join(fields))
         groups: dict[str, dict[str, float]] = {}
         for row in rows:
             key = str(row.get(group_by) or "")
@@ -865,7 +903,7 @@ def _csv_summary(args: dict[str, Any]) -> tuple[bool, str]:
         report["group_by"] = group_by
         report["groups"] = {key: {name: round(value, 6) for name, value in sums.items()}
                             for key, sums in list(groups.items())[:200]}
-    return True, json.dumps(report, ensure_ascii=False)
+    return report
 
 
 def _run_local(name: str, args: dict[str, Any]) -> tuple[bool, str]:
