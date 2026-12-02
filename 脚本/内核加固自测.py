@@ -146,6 +146,55 @@ async def main() -> int:
           all(row["slot"] != "ghost" for row in kernel.check()["missing"]),
           str(kernel.check()["missing"]))
 
+    # 8. 卸载重入：一个插件的 teardown 里卸载别的插件，不能把后者拆两遍
+    torn: list[str] = []
+
+    class Reentrant(Plugin):
+        slot = "memory"
+
+        def __init__(self, name: str, victim: str = "") -> None:
+            self.name = name
+            self.victim = victim
+            super().__init__()
+
+        async def teardown(self) -> None:
+            torn.append(self.name)
+            if self.victim:
+                await kernel.unmount(self.victim)
+
+    kernel = Kernel()
+    await kernel.mount(Reentrant("a", victim="b"))
+    await kernel.mount(Reentrant("b"))
+    await kernel.unmount("a")
+    check("teardown 里卸载他人后，被卸载者只拆一次",
+          torn == ["a", "b"], str(torn))
+    check("重入卸载后槽位已清空", kernel.all("memory") == [], str(kernel.all("memory")))
+
+    # 9. shutdown 途中发生重入卸载，也不许把同一个插件拆两遍
+    torn.clear()
+    kernel = Kernel()
+    await kernel.mount(Reentrant("x", victim="y"))
+    await kernel.mount(Reentrant("y"))
+    await kernel.shutdown()
+    check("shutdown 期间的重入卸载不重复拆解", sorted(torn) == ["x", "y"], str(torn))
+    check("shutdown 结束后挂载清单为空", kernel.mounted() == [])
+
+    # 10. 自己拆自己不能递归
+    torn.clear()
+
+    class SelfRemover(Plugin):
+        slot = "memory"
+
+        async def teardown(self) -> None:
+            torn.append("self")
+            await kernel.unmount("self-remover")
+
+    kernel = Kernel()
+    await kernel.mount(SelfRemover())
+    kernel.mounted()[-1].name = "self-remover"
+    await kernel.unmount("self-remover")
+    check("teardown 里卸载自己不会无限递归", torn == ["self"], str(torn))
+
     print(f"共 {CHECKS} 项检查，失败 {len(FAILS)} 项")
     for line in FAILS:
         print("× " + line)

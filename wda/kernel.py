@@ -263,11 +263,11 @@ class Kernel:
 
         if spec and not spec.multi and slot in self._slots:
             old = self._slots.pop(slot)
+            if old in self._mounted:
+                self._mounted.remove(old)
             log.info("插槽「%s」被 %s 替换（原 %s）",
                      slot, plugin.name, getattr(old, "name", old))
             await self._teardown(old)
-            if old in self._mounted:
-                self._mounted.remove(old)
 
         # >> 先摘旧插件，再 setup 新的 <<
         # 旧实现是「setup 成功后才覆盖槽位」：新插件 setup 抛错时，
@@ -308,23 +308,33 @@ class Kernel:
 
     async def unmount(self, name_or_slot: str) -> bool:
         """卸载。按插件名或插槽名。找不到返回 False。"""
-        for i, p in enumerate(self._mounted):
+        target = None
+        for p in list(self._mounted):
             if p.name == name_or_slot or p.slot == name_or_slot:
-                await self._teardown(p)
-                self._mounted.pop(i)
-                slot = p.slot
-                spec = _SLOT_BY_NAME.get(slot)
-                if spec and spec.multi:
-                    lst = self._slots.get(slot) or []
-                    if p in lst:
-                        lst.remove(p)
-                    if not lst:
-                        self._slots.pop(slot, None)
-                elif self._slots.get(slot) is p:
-                    self._slots.pop(slot, None)
-                log.info("已卸载 %s（插槽 %s）", p.name, slot)
-                return True
-        return False
+                target = p
+                break
+        if target is None:
+            return False
+        # >> 先摘登记，再拆资源 <<
+        # teardown 里经常要顺手卸掉自己带起来的东西（定时器、子插件、连接）。
+        # 旧实现是「先 teardown 再 pop(i)」：teardown 里一旦再调 unmount，
+        # 同一个插件会被找到第二次 —— 要么被拆两遍，要么在 pop 时撞上
+        # 已经被清空的列表，抛 IndexError，把一次正常的卸载变成崩溃。
+        # 现在登记表先摘干净，重入的 unmount 找不到它，自然就安全了。
+        self._mounted.remove(target)
+        slot = target.slot
+        spec = _SLOT_BY_NAME.get(slot)
+        if spec and spec.multi:
+            lst = self._slots.get(slot) or []
+            if target in lst:
+                lst.remove(target)
+            if not lst:
+                self._slots.pop(slot, None)
+        elif self._slots.get(slot) is target:
+            self._slots.pop(slot, None)
+        await self._teardown(target)
+        log.info("已卸载 %s（插槽 %s）", target.name, slot)
+        return True
 
     async def _teardown(self, plugin: Plugin) -> None:
         teardown = getattr(plugin, "teardown", None)
@@ -341,8 +351,16 @@ class Kernel:
                         exc_info=True)
 
     async def shutdown(self) -> None:
-        """全卸。**倒序** —— 后来挂的先走，跟资源获取顺序相反。"""
+        """全卸。**倒序** —— 后来挂的先走，跟资源获取顺序相反。
+
+        某个插件的 teardown 顺手卸掉别的插件是常见做法（子插件、定时器）。
+        所以每拆一个都先把它从登记表摘掉，循环里发现「已经被别人摘走」就跳过，
+        同一个插件不会拆两遍。
+        """
         for p in reversed(list(self._mounted)):
+            if p not in self._mounted:
+                continue
+            self._mounted.remove(p)
             await self._teardown(p)
         self._mounted.clear()
         self._slots.clear()
