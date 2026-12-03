@@ -478,14 +478,14 @@ class _OfflineBrain:
 
 
 class AIClient:
-    def __init__(self, endpoint: ResolvedEndpoint | None = None) -> None:
+    def __init__(self, endpoint: ResolvedEndpoint | None = None, *, protocol: str = "") -> None:
         cfg = get_config()
         self.cfg = cfg.ai
         self.endpoint = endpoint or resolve_endpoint(cfg.ai)
         self.preset: ProviderPreset = get_preset(self.endpoint.provider_id)
         #: 原生 Anthropic 协议（/v1/messages）。OpenAI 兼容端点不走这条。
-        #: 显式配置优先；没配就看 base_url —— 自定义网关的域名看不出协议。
-        proto = str(getattr(cfg.ai, "protocol", "") or "").strip().lower()
+        #: 单独指定的连接不继承主线协议。
+        proto = str(protocol or getattr(cfg.ai, "protocol", "") or "").strip().lower()
         self._is_anthropic = (proto == "anthropic") or (
             proto not in ("openai",)
             and "anthropic" in str(getattr(self.endpoint, "base_url", "") or "").lower())

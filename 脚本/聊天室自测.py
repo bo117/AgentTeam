@@ -78,9 +78,7 @@ _BEFORE = set(os.listdir(_REAL_ROOM_DIR)) if _REAL_ROOM_DIR.exists() else set()
 TMP = Path(tempfile.mkdtemp(prefix="wda-forum-"))
 F.ROOM_DIR = TMP
 
-# 端点就绪检查在生产里读配置；这里默认放行，第一节专门测「不放行」
-_real_ready = F._endpoint_ready
-F._endpoint_ready = lambda speakers: True
+from unittest.mock import patch
 
 LONG_A = "先按周拆三段：第一段收数据，第二段做对比，第三段写结论。风险是数据不齐，验证办法是先跑一天的样例。"
 LONG_B = "只做一页纸：三行结论加一张对比表，细节放附录。风险是老板追问过程，验证办法是先演练一遍问答。"
@@ -231,11 +229,9 @@ ok, err, room = open_room(p, participants=["老王", "乙"])
 check("认不出的发言人要说清是谁，并指回 forum.list",
       ok is False and "老王" in err and "forum.list" in err, f"{ok} / {err[:200]}")
 
-F._endpoint_ready = lambda speakers: False
-ok, err, room = open_room(p, participants=PEOPLE)
-check("没配 Key 时不开房：离线兜底会编出「大家都同意」的假共识",
-      ok is False and "离线兜底" in err, f"{ok} / {err[:200]}")
-F._endpoint_ready = lambda speakers: True
+with patch.object(F, '_route_targets', return_value=[]):
+    ok, err, room = open_room(F.ForumPlugin(), participants=['@route:999/missing', '乙'])
+check("指定连接不存在时不开房，不回退主线", ok is False and '不存在' in err, err)
 
 ok, err, room = open_room(p, participants=PEOPLE)
 check("条件齐了就建房，并立刻给房间号（界面不用干等）",
@@ -280,15 +276,9 @@ check("带供应商前缀时真按那家端点走（has_key 为真）",
       len(_sp) == 1 and _sp[0]["provider_id"], str(_r["speakers"]))
 
 F._key_for = lambda preset, pid: ""
-ok, err, room = open_room(p, participants=[{"who": "deepseek/deepseek-chat"}, {"who": "乙"}])
-_miss = [s for s in room.get("speakers", []) if s.get("note")]
-check("接不上 Key 时必须留下提示，不许静默退回主线端点",
-      ok is True and _miss and "Key" in _miss[0]["note"], str(room.get("speakers")))
-check("接不上 Key 的这位不算独立端点（custom 为假，汇报里就不许说换了家）",
-      bool(_miss) and not _miss[0].get("has_key"), str(_miss))
-_txt = F.report(room)
-check("有人没接上别家 Key 时，汇报里明确写上「别报成几家大模型各自独立同意」",
-      "没能独立接上" in _txt and "别把它报成" in _txt, _txt[:400])
+with patch.object(F, '_route_targets', return_value=[]):
+    ok, err, room = open_room(F.ForumPlugin(), participants=['anthropic/claude-test', '乙'])
+check("独立供应商无凭据时拒绝创建真实讨论", not ok and 'API 密钥' in err, err)
 
 
 class _Target:
@@ -296,6 +286,7 @@ class _Target:
     display = "商汤路由"
     base_url = "https://example.invalid/v1"
     api_key = ""
+    protocol = "openai"
     models = ["glm-4.5"]
 
 
@@ -303,11 +294,10 @@ F._route_targets = lambda: [_Target()]
 _sp1 = F.Speaker(label="x")
 F._apply_model(_sp1, "glm-4.5")
 check("不带前缀的模型名先在路由条目里找归属（找到就连它那台）",
-      _sp1.provider_id == "sens" and "没填 Key" in _sp1.note, f"{_sp1.provider_id} / {_sp1.note}")
+      _sp1.provider_id == "sens" and "API 密钥" in _sp1.note, f"{_sp1.provider_id} / {_sp1.note}")
 _sp2 = F.Speaker(label="y")
-F._apply_model(_sp2, "不认识的模型名")
-check("路由里也没有时写「只换模型名」，不假装换了家",
-      _sp2.note == "与主线同一供应商，只换模型名" and not _sp2.custom, _sp2.note)
+F._apply_model(_sp2, "unknown-provider/model")
+check("未知供应商不回退到主线", "未找到供应商" in _sp2.note and not _sp2.custom, _sp2.note)
 F._route_targets, F._key_for = _real_targets, _real_key_for
 
 _many = [{"who": f"glm-{i}.x"} for i in range(10)] + [{"who": "乙"}]
@@ -615,12 +605,14 @@ check("重开这套房时按来源重新取 Key，而不是从盘上读出来",
 F._key_for = _real_key_for3
 _nokey = F.Speaker(key="B", label="模型乙", persona="p", model="deepseek-chat",
                    provider_id="deepseek", base_url="https://example.other/v1",
-                   note="没有 DeepSeek 的 Key，改走当前端点")
+                   note="模型连接不可用")
 _room2 = F._new_room("议题", [F.Speaker(key="A", label="甲", persona="p"), _nokey],
                      constraints="", done_when="", rounds=1, context={})
+_report2 = F.report(_room2)
 check("没接上 Key 的那位在汇报里单列一行，不冒充独立来源",
-      "没能独立接上" in F.report(_room2) and "⚠" in F.report(_room2),
-      F.report(_room2)[:400])
+      any(_nokey.label in line and "⚠ 模型连接不可用" in line for line in _report2.splitlines())
+      and "不能把结果视为涵盖该模型的观点" in _report2,
+      _report2[:400])
 
 print()
 print("=" * 62)
@@ -705,8 +697,8 @@ _html = read_src("wda", "web", "index.html")
 _registered = set(re.findall(r'app\.(?:get|post)\("(/api/forum[^"]*)"', _ws))
 _called = {p for p in re.findall(r"fetch\('(/api/forum(?:/\w+)?)\?", _html)}
 _called.update('/api/forum/' + action for action in re.findall(r"forumPost\('([a-z]+)'", _html))
-check("后端注册了清单 / 详情 / 开房 / 补约束 / 停止五条",
-      _registered == {"/api/forum", "/api/forum/detail", "/api/forum/start", "/api/forum/note", "/api/forum/stop"},
+check("后端注册了七个聊天室接口",
+      _registered == {"/api/forum", "/api/forum/detail", "/api/forum/start", "/api/forum/note", "/api/forum/stop", "/api/forum/execute", "/api/forum/feishu"},
       str(sorted(_registered)))
 check("界面与后端的聊天室路由完全匹配",
       _called == _registered, f"调用 {sorted(_called)} / 注册 {sorted(_registered)}")
@@ -735,15 +727,79 @@ check("界面留空时说明默认请板块负责人（把那句话的默认意�
 
 print()
 print("=" * 62)
+print("新增链路：背景、路由隔离、执行去重和飞书")
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+from uuid import UUID
+import httpx
+
+p, _ = plugin_with()
+with patch('wda.identity.effective_uid', side_effect=lambda uid: uid):
+    ok, err, room = open_room(p, participants=PEOPLE, background='资料标识 ABC', context={'uid': 'tester'})
+check('背景资料落盘且不能跨账号读取', ok and F.room_detail(room['id'], owner='tester')['background'] == '资料标识 ABC'
+      and F.room_detail(room['id'], owner='other') is None)
+check('背景资料进入作答、互评、投票共用材料', '资料标识 ABC' in '\n'.join(F._material_head(room)))
+private = F._private_history([{'answers': [{'key': 'A', 'text': '方案甲'}, {'key': 'B', 'text': '方案乙'}]}], 'A')
+check('独立作答阶段只复用本人的方案', private == '方案甲')
+check('会议纪要包含公开互评记录', '互评：可审阅依据' in F.report({**room, 'rounds': [{'reviews': [{'label': '甲', 'text': '可审阅依据'}]}]}, full=True))
+check('超长背景拒绝保存', not open_room(p, participants=PEOPLE, background='甲' * 12001)[0])
+
+a, b = _Target(), _Target()
+a.api_key, b.api_key, b.protocol = 'fake-a', 'fake-b', 'anthropic'
+with patch.object(F, '_route_targets', return_value=[a, b]):
+    speakers = [F._model_speaker('@route:0/glm-4.5'), F._model_speaker('@route:1/glm-4.5')]
+    restored = F._speakers_from({'speakers': [s.to_dict() for s in speakers]})
+    check('同地址不同协议和凭据的模型恢复到各自连接', [(s.api_key, s.protocol) for s in restored] == [('fake-a', 'openai'), ('fake-b', 'anthropic')])
+    check('序列化记录不含密钥', all('fake-' not in json.dumps(s.to_dict()) for s in speakers))
+    async def fake_chat(*args, **kwargs):
+        return SimpleNamespace(text='答复')
+    async def call_both():
+        for speaker in restored * 2:
+            await p._speak(speaker, [], temperature=0)
+    with patch.object(F, '_make_client', side_effect=lambda s: SimpleNamespace(chat=fake_chat)) as maker:
+        run(call_both())
+        check('同一地址不串用客户端且同连接可复用', maker.call_count == 2)
+
+try:
+    F.execution_brief(room)
+except ValueError:
+    check('未决议禁止派发', True)
+else:
+    check('未决议禁止派发', False)
+room.update(status='decided', verdict={'decided': True, 'winner_text': '执行方案'})
+check('执行说明携带真实决议和背景', '执行方案' in F.execution_brief(room) and '资料标识 ABC' in F.execution_brief(room))
+def claim(_):
+    try:
+        return bool(F.reserve_execution(room['id'], 'local:test'))
+    except FileExistsError:
+        return False
+with ThreadPoolExecutor(max_workers=20) as pool:
+    check('20 次并发申请只写入一条执行交接', sum(pool.map(claim, range(20))) == 1)
+
+requests = []
+def handle(request):
+    requests.append(request)
+    if request.url.path.endswith('/internal'):
+        return httpx.Response(200, json={'code': 0, 'tenant_access_token': 'test-token'})
+    return httpx.Response(200, json={'code': 0, 'data': {'record': {'record_id': 'test-record'}}})
+http_client = httpx.AsyncClient
+with patch.dict(os.environ, {'WDA_FEISHU_APP_ID': 'cli_test', 'WDA_FEISHU_APP_SECRET': 'test-secret',
+                             'WDA_FEISHU_BASE_TOKEN': 'base_test', 'WDA_FEISHU_TABLE_ID': 'tbl_test'}):
+    with patch.object(httpx, 'AsyncClient', side_effect=lambda **kw: http_client(transport=httpx.MockTransport(handle), **kw)):
+        records = [run(F.export_feishu(room)), run(F.export_feishu(room))]
+check('飞书模拟请求写入并使用固定的 UUIDv4 防重编号', records == ['test-record'] * 2 and
+      requests[1].url.params['client_token'] == requests[3].url.params['client_token'] and
+      UUID(requests[1].url.params['client_token']).version == 4 and
+      requests[1].headers['authorization'] == 'Bearer test-token' and
+      set(json.loads(requests[1].content)['fields']) == {'讨论编号', '议题', '决议'})
+
 print("收尾：外部世界换回来")
 print("=" * 62)
 
-F._endpoint_ready = _real_ready
 DS.employee_snapshot, DS.domain_rows, DS.employee_context = _real_snapshot, _real_rows, _real_context
 check("假登记表能干净换回真表",
       DS.employee_snapshot is _real_snapshot and DS.domain_rows is _real_rows
       and DS.employee_context is _real_context, "")
-check("假端点放行也换回了真检查", F._endpoint_ready is _real_ready, "")
 check("路由表与 Key 取法也换回真的",
       F._route_targets is _real_targets and F._key_for is _real_key_for, "")
 check("工具白名单探测函数换回真的", T._forum_tools is _real_forum_tools, "")

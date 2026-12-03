@@ -2151,6 +2151,9 @@ svg { display: block; }
   justify-content: center;
   flex: none;
 }
+.sb-userrow .sb-settings-trigger{ display:flex; align-items:center; gap:8px; min-width:0; flex:1; color:inherit; border:0; background:transparent; padding:4px 0; text-align:left; cursor:pointer; }
+.sb-settings-trigger:focus-visible{ outline:2px solid currentColor; outline-offset:2px; }
+.frame[data-sidebar-collapsed] .sb-settings-trigger{ justify-content:center; }
 .sb-userrow .nm{ flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 收起：56px 图标铁轨（上游 rail 交互原样）---------- */
@@ -6235,8 +6238,9 @@ body{ background:#f5f7fa; color:#263445; }
         </div>
         </div>
         <div class="sb-userrow">
-          <span class="ava" id="foot-ava">M</span>
-          <span class="nm" id="foot-name">me</span>
+          <button id="foot-settings" type="button" class="sb-settings-trigger" title="打开全部设置" aria-label="打开全部设置">
+            <span class="ava" id="foot-ava">M</span><span class="nm" id="foot-name">me</span>
+          </button>
           <span class="sb-local" id="workspace-link" role="status" data-state="starting">连接中</span>
           <button class="sb-iconbtn" id="btn-newtask2" title="新建任务（Ctrl+K）">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -11622,6 +11626,7 @@ const EFF_DESC = [
   }
 
   /* ---------------------------------------------------- 设置（居中大弹窗） */
+  $('foot-settings')?.addEventListener('click', () => openSettingsModal());
   function openSettingsModal() {
     let mask = $('modal-root');
     if (!mask) {
@@ -11948,12 +11953,27 @@ const EFF_DESC = [
   }
 
   function bindGlobalCtx() {
-    document.addEventListener('contextmenu', e => {
-      // 输入框与弹窗内：保留浏览器原生（粘贴 / 全选）
-      if (e.target.closest('textarea,input,.modal-card,.ctxmenu')) return;
+    const openContext = e => {
+      const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+      if (!target || target.closest('textarea,input,select,[contenteditable],.ctxmenu')) return;
+      const anchor = target.getBoundingClientRect();
+      const x = e.clientX || anchor.left + 8, y = e.clientY || anchor.bottom;
+      const forumItem = target.closest('.forum-room');
+      if (forumItem) {
+        e.preventDefault();
+        return ctxMenu([
+          { label: '打开讨论', icon: CTX_ICO.open, run: () => forumItem.click() },
+          { label: '复制议题', icon: CTX_ICO.copy, run: () => copyText(forumItem.querySelector('b')?.textContent || '') },
+        ], x, y);
+      }
+      const minutes = target.closest('#forum-detail')?.querySelector('[data-forum-minutes]');
+      if (minutes) {
+        e.preventDefault();
+        return ctxMenu([{ label: '导出会议纪要', icon: CTX_ICO.doc, run: () => minutes.click() }], x, y);
+      }
 
-      // 1) 消息条目
-      const entry = e.target.closest('.entry');
+      // 文件卡片优先于外层消息。
+      const entry = target.closest('.file') ? null : target.closest('.entry');
       if (entry) {
         e.preventDefault();
         const raw = entry.dataset.raw
@@ -12037,6 +12057,11 @@ const EFF_DESC = [
             } }, 
         ], e.clientX, e.clientY);
       }
+    };
+    document.addEventListener('contextmenu', openContext, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') $('ctx-root')?.classList.remove('open');
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) openContext(e);
     });
   }
   bindGlobalCtx();
@@ -12606,7 +12631,7 @@ const EFF_DESC = [
 
     // ---- 开机自动启动
     const rAuto = mkRow('开机自动启动',
-      '开机后自动运行 Agent Team。开启后每次登录系统都会自己起来。');
+      '开机后自动运行 Agent Team。开启后每次登录 Windows 都会自己起来。');
     const autoSw = el('div', 'eff-seg');
     const autoBtns = [
       { t: '开启', on: true }, { t: '关闭', on: false },
@@ -14676,7 +14701,7 @@ const EFF_DESC = [
         + '把那一行去掉或改成别的值，重启程序后再进这个页面。');
       return;
     }
-    window.__forumCat = { speakers: d.speakers || [], budget: d.budget || 0 };
+    window.__forumCat = { speakers: d.speakers || [], models: d.models || [], budget: d.budget || 0 };
     forumHost.innerHTML = `
       <div class="forum-shell">
         <div class="forum-topbar">
@@ -14932,7 +14957,9 @@ const EFF_DESC = [
   function forumNewForm(d, host) {
     const c = el('div', 'forum-form');
     c.innerHTML = '<div class="forum-form-section"><label for="fm-topic">讨论议题</label>'
-      + '<textarea id="fm-topic" rows="3" placeholder="例：这份季度汇报怎么写才能让老板当场拍板？"></textarea></div>';
+      + '<textarea id="fm-topic" rows="3" placeholder="例：这份季度汇报怎么写才能让老板当场拍板？"></textarea></div>'
+      + '<div class="forum-form-section"><label for="fm-background">背景资料 <span>可选；会发送给参会模型</span></label>'
+      + '<textarea id="fm-background" rows="4" maxlength="12000" placeholder="粘贴业务背景、已有结论或需要参考的文本"></textarea></div>';
     const grid = el('div', 'forum-form-grid');
     grid.innerHTML = '<div class="forum-form-section"><label for="fm-cons">约束 <span>可不填</span></label>'
       + '<input class="input" id="fm-cons" placeholder="预算、时间、不能用什么"></div>'
@@ -14941,6 +14968,17 @@ const EFF_DESC = [
     c.appendChild(grid);
 
     const people = d.speakers || [];
+    const modelSelect = (label, placeholder) => {
+      const select = el('select', 'input');
+      select.setAttribute('aria-label', label);
+      select.add(new Option(placeholder, ''));
+      for (const m of d.models || []) {
+        const option = new Option(`${m.label} · ${m.model}${m.has_key ? '' : '（连接未配置）'}`, m.write_as);
+        option.disabled = !m.has_key;
+        select.add(option);
+      }
+      return select;
+    };
     const pickBox = el('div', 'forum-form-section');
     pickBox.innerHTML = '<label>参会员工 <span>不选则默认六位板块负责人</span></label><div class="forum-person-picker" id="fm-pick"></div>';
     for (const p of people) {
@@ -14948,16 +14986,40 @@ const EFF_DESC = [
       b.type = 'button';
       b.textContent = p.who + (p.board ? ' · 板块' : '');
       b.title = p.role || '';
-      b.dataset.who = p.who;
+      b.dataset.who = p.id || p.who;
+      const model = modelSelect(`${p.who} 使用的模型`, '当前模型');
+      model.hidden = true;
       b.onclick = () => {
         const on = b.dataset.on === '1';
         b.dataset.on = on ? '' : '1';
+        model.hidden = on;
         b.classList.toggle('on', !on);
         forumCountPick();
       };
-      pickBox.querySelector('#fm-pick').appendChild(b);
+      const entry = el('div');
+      entry.append(b, model);
+      pickBox.querySelector('#fm-pick').appendChild(entry);
     }
     c.appendChild(pickBox);
+    const models = el('div', 'forum-form-section');
+    models.append(el('label', '', '独立模型发言人（无需选择员工）'));
+    const modelRows = el('div');
+    modelRows.id = 'fm-model-rows';
+    const addModel = el('button', 'btn s', '添加模型发言人');
+    addModel.type = 'button';
+    addModel.onclick = () => {
+      if (modelRows.children.length >= 8) return;
+      const row = el('div');
+      const select = modelSelect('独立模型发言人', '请选择模型');
+      select.onchange = forumCountPick;
+      const remove = el('button', 'btn s', '移除');
+      remove.type = 'button';
+      remove.onclick = () => { row.remove(); forumCountPick(); };
+      row.append(select, remove);
+      modelRows.append(row);
+    };
+    models.append(modelRows, addModel);
+    c.appendChild(models);
 
     const extraWrap = el('div', 'forum-form-section');
     extraWrap.innerHTML = '<label for="fm-extra">额外发言人 <span>模型名，或 员工名|模型</span></label>'
@@ -14992,7 +15054,10 @@ const EFF_DESC = [
   function forumPeople() {
     const out = [];
     document.querySelectorAll('#fm-pick button').forEach(b => {
-      if (b.dataset.on === '1') out.push({ who: b.dataset.who });
+      if (b.dataset.on === '1') out.push({ who: b.dataset.who, model: b.parentElement.querySelector('select').value });
+    });
+    document.querySelectorAll('#fm-model-rows select').forEach(s => {
+      if (s.value) out.push({ who: '@model', model: s.value });
     });
     const extra = $('fm-extra');
     for (const raw of String(extra ? extra.value : '').split(',')) {
@@ -15058,6 +15123,7 @@ const EFF_DESC = [
       const done = quickTopic == null ? $('fm-done') : null;
       const d = await forumPost('start', {
         uid: UID, topic,
+        background: quickTopic == null ? $('fm-background')?.value || '' : '',
         constraints: String(cons ? cons.value : '').trim(),
         done_when: String(done ? done.value : '').trim(),
         participants: people.list, rounds: Number(rounds) || 2,
@@ -15102,7 +15168,7 @@ const EFF_DESC = [
   function drawForumRooms(d) {
     const box = $('forum-list');
     if (!box) return;
-    if (d.speakers) window.__forumCat = { speakers: d.speakers, budget: d.budget || 0 };
+    if (d.speakers) window.__forumCat = { speakers: d.speakers, models: d.models || [], budget: d.budget || 0 };
     const rooms = (d.rooms || []).slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     const count = $('forum-room-count');
     if (count) count.textContent = String(rooms.length);
@@ -15133,6 +15199,19 @@ const EFF_DESC = [
     }
   }
 
+  function exportForumMinutes(room) {
+    const lines = ['会议纪要', `议题：${room.topic || ''}`, `讨论编号：${room.id}`, '',
+      '背景资料：', room.background || '未提供', '', '讨论记录：', room.text || room.summary || '暂无记录'];
+    const url = URL.createObjectURL(new Blob(['\ufeff', lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
+    const link = el('a');
+    link.href = url;
+    link.download = `会议纪要-${room.id}.txt`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
   async function drawForumDetail(id) {
     const box = $('forum-detail');
     if (!box) return;
@@ -15153,7 +15232,7 @@ const EFF_DESC = [
     }
     const room = d.room;
     window.__forumRoomAlive = !!room.alive;
-    const sig = JSON.stringify([id, room.status, room.alive, room.rounds, room.verdict, room.notes, room.reason]);
+    const sig = JSON.stringify([id, room.status, room.alive, room.rounds, room.verdict, room.notes, room.reason, room.handoff_recorded]);
     if (sig === forumSig) return;
     forumSig = sig;
     updateForumQuick(room);
@@ -15168,6 +15247,11 @@ const EFF_DESC = [
       + (room.done_when ? `<span>标准：${clip(room.done_when, 80)}</span>` : '') + `</div></div>
       <span class="forum-status ${gone ? 'bad' : st[1]}">${esc(gone ? '上次运行中断' : st[0])}</span>
     </div><div class="forum-thread"></div>`;
+    const minutes = el('button', 'btn s', '导出会议纪要');
+    minutes.type = 'button';
+    minutes.dataset.forumMinutes = '';
+    minutes.onclick = () => exportForumMinutes(room);
+    box.querySelector('.forum-detail-head').append(minutes);
     const thread = box.querySelector('.forum-thread');
     const topic = el('div', 'forum-message'); topic.textContent = room.topic;
     thread.append(topic);
@@ -15212,7 +15296,50 @@ const EFF_DESC = [
           prefill(handoff);
           storeRestoredDraft();
         };
-        actions.append(draft);
+        const run = el('button', 'btn p', '应用并开始执行');
+        run.type = 'button';
+        run.disabled = room.handoff_recorded === true;
+        if (run.disabled) run.textContent = '已记录执行交接';
+        run.onclick = async () => {
+          if (!alive || ws?.readyState !== 1 || activeTurn || queuePaused) {
+            forumTip('请等当前会话空闲并连接服务后再提交。'); return;
+          }
+          if (!ACTIVE_SESSION_ID) { forumTip('请先在主对话创建一个普通会话。'); return; }
+          const turn = { id: 'forum-' + room.id, session_id: ACTIVE_SESSION_ID, submissionEvents: [] };
+          activeTurn = turn;
+          run.disabled = true;
+          try {
+            const result = await forumPost('execute', { room_id: room.id, session_id: turn.session_id });
+            if (!result.ok || result.turn_id !== turn.id) throw new Error(result.detail || result.error || '未收到提交回执');
+            if (activeTurn !== turn) return;
+            if (turn.session_id === ACTIVE_SESSION_ID) {
+              switchView('chat');
+              add(result.text, 'me', '我');
+              addSys('决议已提交给数字员工协调会话，等待实际派发与执行回执。');
+              showPending();
+            }
+            const early = turn.submissionEvents;
+            delete turn.submissionEvents;
+            for (const message of early) receiveTurnMessage(message);
+          } catch (e) {
+            if (activeTurn === turn) activeTurn = null;
+            forumTip(String(e.message || e));
+            run.disabled = false;
+            flushQueue();
+          }
+        };
+        const exportToFeishu = el('button', 'btn s', '写入飞书多维表格');
+        exportToFeishu.type = 'button';
+        exportToFeishu.onclick = async () => {
+          exportToFeishu.disabled = true;
+          try {
+            const result = await forumPost('feishu', { room_id: room.id });
+            if (!result.ok) throw new Error(result.detail || result.error || '未收到飞书写入回执');
+            forumTip('飞书记录已写入：' + result.record_id);
+          } catch (e) { forumTip(String(e.message || e)); }
+          finally { exportToFeishu.disabled = false; }
+        };
+        actions.append(run, draft, exportToFeishu);
         finalCard.append(actions);
       }
       thread.appendChild(finalCard);

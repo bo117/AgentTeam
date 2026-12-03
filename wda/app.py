@@ -1481,7 +1481,7 @@ class Agent:
         # 「帮我把这个整理成一套完整可复现的工作流」是一句**确定意图**；
         # 交给模型自由发挥，它会写一份漂亮但没跑过的流程 —— 那正好是用户不要的。
         # 这里直接从本轮真实派单记录里取步骤、岗位、工具、依赖、验收。
-        if text and not employee_id:
+        if text and not employee_id and (msg.raw or {}).get("via") != "forum_handoff":
             from .workflows import build_from_session, summary_line, wants_save
 
             if wants_save(text):
@@ -1518,7 +1518,10 @@ class Agent:
                 return
 
         # ---------------- 2. 控制命令
-        decision = await route(text, list(st.history))
+        forum_handoff = (msg.raw or {}).get("via") == "forum_handoff" and not employee_id
+        # 仅服务端提交的决议走主管路径，不让引用的讨论原文触发普通意图路由。
+        decision = (RouteDecision(Mode.CHAT, 1.0, "聊天室已确认决议", team_workflow=True)
+                    if forum_handoff else await route(text, list(st.history)))
         if decision.mode is Mode.COMMAND:
             await self._handle_command(msg, st, text)
             return

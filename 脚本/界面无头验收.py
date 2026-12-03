@@ -304,6 +304,9 @@ def make_probe(source: str, path: Path) -> None:
     && qa('#nav-primary button').some(b => (b.textContent || '').includes('工作流'))
     && !q('.sb-workspaces').open && !visible(q('#nav button')));
   check('连接状态来自当前传输', q('#workspace-link').dataset.state === 'online');
+  q('#foot-ava')?.click();
+  check('点击左下角头像打开全局设置', !!q('#modal-root.open .modal-head'));
+  q('#modal-root .modal-head .x')?.click();
   const pickerTrigger = q('#chip-model');
   const testSettings = window.__uiTest.settings;
   const initialProviders = testSettings.providers;
@@ -629,6 +632,17 @@ def make_probe(source: str, path: Path) -> None:
       && !!q('.forum-round-detail:not([open])') && !q('#forum-quick-send')?.disabled);
     const draftButton = () => qa('.forum-final button').find(b => b.textContent === '带到对话起草任务');
     check('停止的讨论不提供推荐方案交接', !draftButton());
+    const minutes = q('#forum-detail [data-forum-minutes]');
+    const click = HTMLAnchorElement.prototype.click;
+    let downloadName = '';
+    HTMLAnchorElement.prototype.click = function () { downloadName = this.download; };
+    try { minutes?.click(); } finally { HTMLAnchorElement.prototype.click = click; }
+    check('会议纪要一键生成文本下载', /^会议纪要-.*\.txt$/.test(downloadName));
+    q('.forum-room')?.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true,cancelable:true,clientX:70,clientY:100}));
+    check('聊天室列表右键显示专属操作', q('#ctx-root.open')?.textContent.includes('复制议题'));
+    minutes?.dispatchEvent(new KeyboardEvent('keydown', {key:'F10',shiftKey:true,bubbles:true,cancelable:true}));
+    check('Shift+F10 可从会议详情打开导出菜单', q('#ctx-root.open')?.textContent.includes('导出会议纪要'));
+    document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));
     quick.value = '限制为三个步骤';
     q('#forum-quick-form').requestSubmit();
     await sleep(60);

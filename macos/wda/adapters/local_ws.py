@@ -3153,7 +3153,8 @@ class LocalWSAdapter(MessageAdapter):
                                           "speakers": [], "models": [],
                                           "detail": "聊天室插件没挂上（配置里 slots.forum 被关掉了）"})
                 running = tuple(plugin.running_ids())
-                rooms = await asyncio.to_thread(list_rooms, 20, running)
+                rooms = await asyncio.to_thread(list_rooms, 20, running, owner=_clean_uid(query))
+                running = tuple(room['id'] for room in rooms if room['alive'])
                 return Response.json({
                     "ok": True, "mounted": True, "rooms": rooms,
                     "running": list(running),
@@ -3174,7 +3175,7 @@ class LocalWSAdapter(MessageAdapter):
             try:
                 from ..plugins.forum import room_detail
 
-                data = await asyncio.to_thread(room_detail, room_id)
+                data = await asyncio.to_thread(room_detail, room_id, owner=_clean_uid(query))
                 if data is None:
                     return Response.error(404, "没有这个房间（房间号错了，或记录已被清掉）")
                 return Response.json({"ok": True, "room": data})
@@ -3208,6 +3209,7 @@ class LocalWSAdapter(MessageAdapter):
                 ok, err, room = await plugin.start_background(
                     topic=str(body.get("topic") or ""),
                     participants=participants,
+                    background=str(body.get("background") or ""),
                     constraints=str(body.get("constraints") or ""),
                     done_when=str(body.get("done_when") or ""),
                     rounds=body.get("rounds"),
@@ -3223,6 +3225,57 @@ class LocalWSAdapter(MessageAdapter):
             except Exception as exc:  # noqa: BLE001
                 log.error("聊天室开工失败：%s", exc, exc_info=True)
                 return Response.error(500, f"聊天室开工失败：{type(exc).__name__}: {exc}"[:200])
+
+        @app.post("/api/forum/execute")
+        async def post_forum_execute(query: dict, body: dict) -> Response:
+            from ..identity import current_enterprise
+            if not _is_local(query) or current_enterprise():
+                return Response.error(403, "聊天室执行交接目前仅开放给本机桌面会话。")
+            from ..plugins.forum import execution_brief, reserve_execution, room_detail
+            from ..session import get_sessions
+
+            body = body if isinstance(body, dict) else {}
+            owner = _clean_uid(query, body)
+            uid = _sender_uid(body.get("uid") or _first(query, "uid"))
+            room_id = str(body.get("room_id") or "")[:40]
+            selected = get_sessions().find(str(body.get("session_id") or "")[:120], owner_uid=owner)
+            if selected is None or selected.employee_id:
+                return Response.error(409, "请选择属于你的普通会话（不能绑定单个岗位）。")
+            room = room_detail(room_id, owner=owner)
+            if room is None:
+                return Response.error(404, "没有这个讨论。")
+            try:
+                text = execution_brief(room)
+                turn = reserve_execution(room_id, selected.key)
+            except ValueError as exc:
+                return Response.error(409, str(exc))
+            except FileExistsError:
+                return Response.error(409, "此讨论已有交接记录，未重复提交。请查看原执行会话。")
+            peers = adapter._clients.get(uid)
+            if peers:
+                adapter._session_clients.setdefault(selected.key, set()).update(peers)
+            await bus.publish_inbound(InboundMessage(
+                channel=adapter.name, sender=uid, sender_name="控制台", text=text,
+                session_id=selected.key, id=turn, raw={"via": "forum_handoff"}))
+            return Response.json({"ok": True, "turn_id": turn, "text": "应用聊天室决议：" + str(room.get("topic") or "")})
+
+        @app.post("/api/forum/feishu")
+        async def post_forum_feishu(query: dict, body: dict) -> Response:
+            # 一套进程级飞书凭据不能供远程租户共用。
+            from ..identity import current_enterprise
+            if not _is_local(query) or ServerAuth.server_mode() or current_enterprise():
+                return Response.error(403, "此版本仅支持本机桌面导出到已配置的飞书表。")
+            from ..plugins.forum import export_feishu, room_detail
+
+            body = body if isinstance(body, dict) else {}
+            room = room_detail(str(body.get("room_id") or "")[:40], owner=_clean_uid(query, body))
+            if room is None:
+                return Response.error(404, "没有这个讨论。")
+            try:
+                record_id = await export_feishu(room)
+            except ValueError as exc:
+                return Response.error(409, str(exc))
+            return Response.json({"ok": True, "record_id": record_id})
 
         @app.post("/api/forum/note")
         async def post_forum_note(query: dict, body: dict) -> Response:
@@ -3242,7 +3295,7 @@ class LocalWSAdapter(MessageAdapter):
                 if plugin is None:
                     return Response.error(409, "聊天室插件没挂上")
                 ok, err, room = await plugin.start_note_background(
-                    room_id, note, context={"channel": "local", "operation_id": "console"})
+                    room_id, note, context={"uid": _clean_uid(query, body), "channel": "local", "operation_id": "console"})
                 if not ok:
                     return Response.error(409 if "还在跑" in err else 404, err[:400])
                 return Response.json({"ok": True, "room_id": room_id})
@@ -3255,10 +3308,12 @@ class LocalWSAdapter(MessageAdapter):
             denied = _require_local(query)
             if denied is not None:
                 return denied
-            from ..plugins.forum import get_forum
+            from ..plugins.forum import get_forum, room_detail
 
             room_id = str(body.get("room_id") or "")[:40] if isinstance(body, dict) else ""
             plugin = get_forum()
+            if room_detail(room_id, owner=_clean_uid(query, body)) is None:
+                return Response.error(404, "没有这个讨论。")
             if not plugin or not plugin.stop_background(room_id):
                 return Response.error(409, "这间房没有正在运行的后台讨论。")
             return Response.json({"ok": True, "room_id": room_id})
