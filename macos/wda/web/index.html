@@ -5845,7 +5845,7 @@ body{ background:#f5f7fa; color:#263445; }
   --wp-bg: #fcfaf7; --wp-fg: #282320; --wp-muted: #6d635c;
   --wp-line: #dfd7cf; --wp-field: #fffdfa; --wp-hover: #f1ece6;
   --wp-active: #f8e8db; --wp-accent: #9b431b; --wp-button: #9b431b;
-  position: fixed; inset: 0; margin: auto; width: min(560px, calc(100% - 32px));
+  position: fixed; inset: 0; margin: auto; width: min(760px, calc(100% - 24px));
   max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
   padding: clamp(14px, 3vw, 24px); border: 1px solid var(--wp-line); border-radius: 16px;
   color: var(--wp-fg); background: var(--wp-bg); box-shadow: 0 20px 64px #2519103d;
@@ -5902,11 +5902,26 @@ body{ background:#f5f7fa; color:#263445; }
 #workspace-provider-dialog .wp-custom-model { grid-column: 1 / -1; }
 #workspace-provider-dialog .wp-custom-model[hidden] { display: none; }
 #workspace-provider-dialog .wp-secret { grid-column: 1 / -1; }
-#workspace-provider-dialog :is(input[type=password], input[name=custom_model], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
+#workspace-provider-dialog :is(input[type=password], input[name=custom_model], input[name=custom_url], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
 #workspace-provider-dialog p { margin: 10px 0 13px; font-size: 12px; color: var(--wp-muted); }
 #workspace-provider-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #workspace-provider-dialog .btn.s { color: var(--wp-fg); background: var(--wp-hover); }
 #workspace-provider-dialog .btn.p { color: #fff; background: var(--wp-button); border-color: var(--wp-button); }
+#workspace-provider-dialog .wp-picker { display:grid; grid-template-columns:minmax(145px, 185px) minmax(0,1fr); gap:16px; align-items:start; }
+#workspace-provider-dialog .wp-options { grid-template-columns:1fr; max-height: min(338px, 47vh); }
+#workspace-provider-dialog .wp-model-field { grid-column:auto; }
+#workspace-provider-dialog .wp-model-list { max-height:min(288px,40vh); grid-auto-rows:max-content; }
+#workspace-provider-dialog .wp-search { width:100%; min-width:0; min-height:36px; padding:6px 9px; color:var(--wp-fg); background:var(--wp-field); border:1px solid var(--wp-line); border-radius:7px; }
+#workspace-provider-dialog .wp-model-option { min-width:0; min-height:45px; }
+#workspace-provider-dialog .wp-model-name { white-space:normal; overflow-wrap:anywhere; }
+#workspace-provider-dialog .wp-model-sub { display:block; }
+#workspace-provider-dialog .wp-model-option[hidden] { display:none; }
+#workspace-provider-dialog .wp-no-match { margin:8px; }
+@media (max-width:590px) {
+  #workspace-provider-dialog .wp-picker { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #workspace-provider-dialog .wp-options { grid-template-columns:repeat(2,minmax(0,1fr)); max-height:130px; }
+  #workspace-provider-dialog .wp-model-tags { display:none; }
+}
 @media (max-width: 460px) {
   #workspace-provider-dialog .wp-fields { grid-template-columns: 1fr; }
 }
@@ -6070,6 +6085,17 @@ body{ background:#f5f7fa; color:#263445; }
 .forum-shell { flex:1; height:auto; min-height:0; background:var(--desk-paper); }
 .forum-topbar { justify-content:space-between; padding:9px clamp(12px,2vw,24px); gap:8px; background:var(--desk-paper); border-color:var(--desk-line); }
 .forum-topbar .forum-purpose { margin:0; color:var(--desk-muted); font-size:12px; }
+#agentbus-dialog { width:min(740px,calc(100% - 24px)); max-height:calc(100% - 24px); margin:auto; padding:20px; border:1px solid var(--desk-line,#dfe5eb); border-radius:12px; background:var(--desk-paper,#fff); color:inherit; overflow:auto; }
+#agentbus-dialog::backdrop { background:#17233290; }
+#agentbus-dialog .ab-row { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-block:8px; }
+#agentbus-dialog header h2 { margin-right:auto; }
+#agentbus-dialog button { margin:3px; }
+#agentbus-dialog label { display:grid; gap:4px; margin:6px 0; }
+#agentbus-dialog input:not([type=checkbox]), #agentbus-dialog textarea { width:100%; padding:7px; border:1px solid var(--desk-line,#dfe5eb); border-radius:6px; background:transparent; color:inherit; }
+#agentbus-dialog .ab-check { display:inline-flex; margin:5px; align-items:center; }
+#agentbus-dialog .ab-step { padding:8px; margin-block:8px; border:1px solid var(--desk-line,#dfe5eb); border-radius:8px; }
+#agentbus-dialog .ab-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+#agentbus-dialog [role=status] { margin-block:6px; }
 .forum-controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .forum-controls .btn { min-height:34px; padding-inline:10px; }
 #forum-history-toggle { display:none; }
@@ -10628,15 +10654,19 @@ function renderAskCard(a) {
         <button type="button" class="btn s wp-close" aria-label="关闭模型切换" data-close autofocus>×</button>
       </header>
       <form>
-        <fieldset><legend>模型供应商</legend><div class="wp-options"></div></fieldset>
+        <div class="wp-picker">
+        <fieldset><legend>1. 供应商</legend><div class="wp-options"></div></fieldset>
+        <div class="wp-model-field">
+          <span class="wp-field-label">2. 模型</span>
+          <input type="search" class="wp-search" aria-label="搜索模型" placeholder="搜索模型名称或 ID" autocomplete="off">
+          <div class="wp-model-list" role="group" aria-label="模型"></div>
+          <select name="model" hidden></select>
+        </div>
+        </div>
         <div class="wp-fields">
-          <div class="wp-model-field">
-            <span class="wp-field-label">模型</span>
-            <div class="wp-model-list" role="listbox" aria-label="模型"></div>
-            <select name="model" hidden></select>
-          </div>
           <label class="wp-secret">API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
-          <label class="wp-custom-model" hidden>自定义模型 ID<input name="custom_model" autocomplete="off" spellcheck="false" placeholder="例如 deepseek-v4-pro"></label>
+          <label class="wp-custom-model" hidden>自定义模型 ID<input name="custom_model" autocomplete="off" spellcheck="false" placeholder="输入供应商提供的模型 ID"></label>
+          <label class="wp-custom-model" hidden>接口地址（可选）<input name="custom_url" type="url" placeholder="https://api.example.com/v1" spellcheck="false"></label>
         </div>
         <fieldset class="wp-reason"><legend>推理档位</legend><div class="wp-levels"></div><p class="wp-level-help" role="status"></p></fieldset>
         <p id="workspace-provider-status" role="status"></p>
@@ -10647,8 +10677,10 @@ function renderAskCard(a) {
       </form>`;
     const trigger = document.activeElement;
     const form = dialog.querySelector('form');
-    const {model, secret, custom_model: customModel} = form.elements;
-    const customModelBox = dialog.querySelector('.wp-custom-model');
+    const {model, secret, custom_model: customModel, custom_url: customUrl} = form.elements;
+    const customBoxes = [...dialog.querySelectorAll('.wp-custom-model')];
+    const showCustom = visible => { for (const box of customBoxes) box.hidden = !visible; customUrl.disabled = !visible; };
+    const modelSearch = dialog.querySelector('.wp-search');
     const modelList = dialog.querySelector('.wp-model-list');
     const status = dialog.querySelector('#workspace-provider-status');
     const levelsBox = dialog.querySelector('.wp-levels');
@@ -10687,8 +10719,7 @@ function renderAskCard(a) {
     model.addEventListener('change', () => {
       effort = '';
       effortChanged = true;
-      customModelBox.hidden = model.value !== '__custom__';
-      if (!customModelBox.hidden) customModel.focus();
+      showCustom(model.value === '__custom__');
       renderEffort();
     });
     const names = {anthropic: 'Claude · Anthropic', openai: 'GPT · OpenAI'};
@@ -10718,6 +10749,17 @@ function renderAskCard(a) {
       optionsBox.appendChild(option);
     }
     const submit = form.querySelector('[type="submit"]');
+    const filterModels = () => {
+      const query = modelSearch.value.trim().toLowerCase();
+      let matched = 0;
+      for (const row of modelList.querySelectorAll('.wp-model-option')) {
+        row.hidden = !!query && row.dataset.value !== '__custom__' && !row.dataset.search.includes(query);
+        matched += Number(!row.hidden && row.dataset.value !== '__custom__');
+      }
+      const empty = modelList.querySelector('.wp-no-match');
+      if (empty) empty.hidden = !query || matched > 0;
+    };
+    modelSearch.addEventListener('input', filterModels);
     const drawModelList = (entry) => {
       if (!modelList) return;
       modelList.replaceChildren();
@@ -10725,8 +10767,9 @@ function renderAskCard(a) {
       const addRow = (id, label, tags, meta, selected, custom = false) => {
         const row = el('button', 'wp-model-option' + (selected ? ' on' : '') + (custom ? ' wp-model-custom' : ''));
         row.type = 'button';
-        row.setAttribute('role', 'option');
-        row.setAttribute('aria-selected', String(selected));
+        row.setAttribute('aria-pressed', String(selected));
+        row.dataset.value = id;
+        row.dataset.search = `${label} ${id}`.toLowerCase();
         const mark = providerMark(entry?.id || 'custom', label || id);
         mark.classList.replace('wp-provider-mark', 'wp-model-mark');
         row.append(mark);
@@ -10741,9 +10784,16 @@ function renderAskCard(a) {
         row.append(el('span', 'wp-model-meta', meta || ''));
         row.append(el('span', 'wp-model-check', selected ? '✓' : ''));
         row.onclick = () => {
-          model.value = id;
-          model.dispatchEvent(new Event('change', {bubbles: true}));
-          drawModelList(entry);
+          if (model.value !== id) {
+            model.value = id;
+            model.dispatchEvent(new Event('change', {bubbles: true}));
+          }
+          for (const option of modelList.querySelectorAll('.wp-model-option')) {
+            const active = option === row;
+            option.classList.toggle('on', active);
+            option.setAttribute('aria-pressed', String(active));
+            option.querySelector('.wp-model-check').textContent = active ? '✓' : '';
+          }
           if (id === '__custom__') customModel.focus();
         };
         modelList.append(row);
@@ -10762,6 +10812,8 @@ function renderAskCard(a) {
         addRow(model.value, model.value, ['自定义'], '', true, true);
       }
       addRow('__custom__', '配置自定义模型', [], '', model.value === '__custom__', true);
+      modelList.append(el('p', 'wp-no-match', '没有匹配的模型，清空搜索可查看全部。'));
+      filterModels();
     };
 
     const refreshChoices = () => {
@@ -10769,11 +10821,12 @@ function renderAskCard(a) {
       submit.disabled = !entry;
       model.disabled = secret.disabled = customModel.disabled = !entry;
       model.replaceChildren(new Option('跟随供应商推荐', ''));
+      modelSearch.value = '';
       secret.value = '';
       secret.placeholder = '留空使用已保存的密钥';
       effort = entry?.id === current.provider && !effortChanged ? String(current.reasoning_effort || '').toLowerCase() : '';
       if (!entry) {
-        customModelBox.hidden = true;
+        showCustom(false);
         if (modelList) modelList.replaceChildren();
         renderEffort();
         status.textContent = '环境变量指定的供应商不在列表中，当前不可切换。';
@@ -10784,12 +10837,12 @@ function renderAskCard(a) {
         if (id) model.add(new Option(item.label || id, id));
       }
       model.add(new Option('自定义模型…', '__custom__'));
-      if (entry.id === current.provider && current.model) {
-        if (![...model.options].some(item => item.value === current.model)) model.add(new Option(current.model, current.model));
-        model.value = current.model;
-      }
-      customModelBox.hidden = true;
-      customModel.value = '';
+      const savedCustom = entry.id === current.provider && current.model &&
+        !(entry.models || []).some(item => (typeof item === 'string' ? item : item.id) === current.model);
+      if (entry.id === current.provider && current.model) model.value = savedCustom ? '__custom__' : current.model;
+      customModel.value = savedCustom ? current.model : '';
+      customUrl.value = entry.id === current.provider ? (current.base_url || '') : '';
+      showCustom(model.value === '__custom__');
       drawModelList(entry);
       renderEffort();
       status.textContent = locked ? '模型供应商由环境变量指定。' : '首次连接时，请填写所选供应商的 API 密钥。';
@@ -10807,11 +10860,12 @@ function renderAskCard(a) {
       if (effortChanged || effortSupported) data.reasoning_effort = effort;
       if (secret.value.trim()) {
         data.api_key = secret.value.trim();
-        if (alias(selected.id)) {
+        if (alias(selected.id) && model.value !== '__custom__') {
           data.base_url = '';
           data.protocol = '';
         }
       }
+      if (model.value === '__custom__') data.base_url = customUrl.value.trim();
       submit.disabled = true;
       status.textContent = '正在保存…';
       try {
@@ -14629,6 +14683,7 @@ const EFF_DESC = [
           <p class="forum-purpose">讨论方案，不执行任务</p>
           <div class="forum-controls">
             <button class="btn s" type="button" id="forum-history-toggle" aria-controls="forum-history" aria-expanded="false">讨论记录</button>
+            <button class="btn s" type="button" id="forum-agentbus">跨设备临时群</button>
             <button class="btn s" type="button" id="forum-new-room">讨论设置</button>
             <button class="btn p" type="button" id="forum-reset-room">新议题</button>
           </div>
@@ -14682,6 +14737,117 @@ const EFF_DESC = [
       history.focus();
     });
     workspace.addEventListener('forum-room-changed', () => { showHistory(false); loadDraft(); quick.focus(); });
+  function openAgentBus() {
+    const dialog = el('dialog');
+    dialog.id = 'agentbus-dialog';
+    dialog.setAttribute('aria-label', '跨设备临时群');
+    const header = el('header', 'ab-row');
+    const body = el('section');
+    const status = el('p'); status.setAttribute('role', 'status');
+    const tokenBox = el('section'); tokenBox.hidden = true;
+    const label = el('label', null, '24 小时内有效，仅限本群。请私下发送给受邀智能体。');
+    const token = el('input'); token.readOnly = true; token.setAttribute('aria-label', '邀请凭据');
+    label.append(token); tokenBox.append(label);
+    const request = (action, data = {}) => api('/api/agentbus/host', {method:'POST', body:{...data, action}});
+    let groupId = '', busy = false;
+    const names = {open:'未启动', running:'流转中', waiting_approval:'待人工确认', complete:'已完成', closed:'已结束'};
+    const reasons = {timeout:'已超时', stopped_by_host:'主持人终止', retry_limit:'领取重试用尽', incomplete_step:'节点未完成', assignee_unavailable:'负责人不可用', rejected:'人工拒绝'};
+    const run = async fn => {
+      if (busy) return;
+      busy = true; status.textContent = '';
+      try { await fn(); } catch (err) { status.textContent = err.message || '操作失败'; }
+      finally { busy = false; }
+    };
+    const button = (text, fn, primary = false) => {
+      const b = el('button', `btn ${primary ? 'p' : 's'}`, text);
+      b.type = 'button'; b.onclick = () => void run(fn); return b;
+    };
+    const field = (title, max, multiline = false) => {
+      const wrap = el('label', null, title);
+      const input = el(multiline ? 'textarea' : 'input'); input.maxLength = max;
+      wrap.append(input); return [wrap,input];
+    };
+    const change = async (action, data = {}) => {
+      const r = await request(action, {group_id:groupId,...data});
+      if (r.group) draw(r.group);
+      if (r.token) { tokenBox.hidden = false; token.value = r.token; token.select(); }
+    };
+    const drawList = async () => {
+      const result = await request('list');
+      if (!dialog.open) return;
+      groupId = ''; token.value = ''; tokenBox.hidden = true;
+      const [t, title] = field('群名称', 120), [q, topic] = field('任务议题', 2000, true);
+      body.replaceChildren(t, q, button('建立临时群', async () => draw((await request('create', {title:title.value, topic:topic.value})).group), true));
+      body.append(el('h3', null, '我的协作群'));
+      for (const g of result.groups) body.append(button(`${g.title} · ${names[g.status]}`, async () => draw((await request('detail', {group_id:g.id})).group)));
+    };
+    function draw(g) {
+      if (!dialog.open) return;
+      if (groupId !== g.id) { token.value = ''; tokenBox.hidden = true; }
+      groupId = g.id;
+      const open = g.status === 'open', active = open || g.status === 'running' || g.status === 'waiting_approval';
+      body.replaceChildren(el('h3', null, g.title), el('p', 'ab-text', g.topic),
+        el('p', null, `${names[g.status]} · ${g.round}/${g.rounds} 节点${reasons[g.end_reason] ? ' · ' + reasons[g.end_reason] : ''}`));
+      if (active) {
+        const [n, name] = field('智能体名称',120), [p, platform] = field('设备或平台',80);
+        const invite = el('div','ab-row');
+        invite.append(n,p,button('生成邀请凭据', () => change('invite',{name:name.value, platform:platform.value}))); body.append(invite);
+      }
+      for (const a of Object.values(g.members)) {
+        const row = el('div','ab-row');
+        row.append(el('span',null, `${a.name} · ${a.platform} · ${a.revoked ? '已撤销' : a.expires * 1000 <= Date.now() ? '已过期' : a.last_seen ? '已接入' : '未接入'}`));
+        if (active && !a.revoked) row.append(button('撤销邀请', async () => { token.value = ''; tokenBox.hidden = true; await change('revoke',{agent_id:a.id}); }));
+        body.append(row);
+      }
+      if (open) {
+        const steps = el('div');
+        const add = (step = {}) => {
+          if (steps.children.length >= 5) { status.textContent = '最多 5 个节点'; return; }
+          const row = el('div','ab-step');
+          const [w, name] = field('节点名称',80); name.value = step.name || '';
+          row.append(w); row.read = () => ({name:name.value, agents:[...row.querySelectorAll(':checked')].map(x => x.value)});
+          for (const a of Object.values(g.members).filter(a => !a.revoked && a.expires * 1000 > Date.now())) {
+            const l = el('label','ab-check'); const cb = el('input'); cb.type = 'checkbox'; cb.value = a.id;
+            cb.checked = !!step.agents?.includes(a.id); l.append(cb, document.createTextNode(a.name)); row.append(l);
+          }
+          row.append(button('移除此节点', () => row.remove())); steps.append(row);
+        };
+        for (const step of g.steps.length ? g.steps : [{name:'分析'},{name:'复核'},{name:'汇总交付'}]) add(step);
+        const [m, minutes] = field('全流程时限（分钟）',3); minutes.type = 'number'; minutes.min = 1; minutes.max = 120; minutes.value = g.timeout_minutes || 30;
+        const gate = el('label','ab-check'); const approval = el('input'); approval.type = 'checkbox'; approval.checked = !!g.approval;
+        gate.append(approval, document.createTextNode('最后由主持人确认'));
+        body.append(el('h3',null,'工作流节点'), el('p',null,'从上到下交接，最后一个节点只选择一位收尾智能体。'),steps,button('添加节点', () => add()),m,gate,
+          button('保存并启动', async () => {
+            await request('configure',{group_id:g.id, steps:[...steps.children].map(x => x.read()), timeout_minutes:Number(minutes.value), approval:approval.checked});
+            await change('start');
+          },true));
+      } else {
+        const table = el('ol');
+        for (const [i, step] of g.steps.entries()) {
+          const tasks = g.tasks.filter(t => t.round === i + 1);
+          table.append(el('li',null,`${step.name} · ${step.agents.map(id => g.members[id]?.name || id).join('、')} · ${tasks.filter(t => t.status === 'done').length}/${step.agents.length} 已提交`));
+        }
+        body.append(table);
+      }
+      if (g.result) body.append(el('h3',null,'最终产物'), el('p','ab-text',g.result));
+      if (g.status === 'waiting_approval') body.append(button('确认完成', () => change('approve',{approved:true}),true),button('拒绝并结束', () => change('approve',{approved:false})));
+      if (active) {
+        const [w,message] = field('补充说明（交给下一节点）',8000,true);
+        body.append(w,button('发送说明', () => change('message',{text:message.value})),button('终止流程', () => { if (confirm('终止后不再下发任务，是否继续？')) return change('close'); }));
+      } else body.append(button('删除群记录', async () => { if (confirm('永久删除这一个群及其记录？')) { await change('delete'); await drawList(); } }));
+      if (g.messages.length) {
+        const history = el('details'); history.append(el('summary',null,`过程记录（${g.messages.length} 条）`));
+        for (const message of g.messages) history.append(el('p','ab-text',`${message.sender}：${message.text}`));
+        body.append(history);
+      }
+    }
+    header.append(el('h2',null,'跨设备临时群'),button('群列表',drawList),button('刷新',() => groupId ? change('detail') : drawList()),button('关闭',() => dialog.close()));
+    dialog.append(header,status,tokenBox,body);
+    document.body.append(dialog); dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.showModal(); void run(drawList);
+  }
+
+    $('forum-agentbus').onclick = openAgentBus;
     $('forum-new-room').onclick = () => openForumComposer(d, forumRoom ? '' : quick.value);
     $('forum-reset-room').onclick = () => {
       forumRoom = ''; forumSig = ''; window.__forumRoomAlive = false;

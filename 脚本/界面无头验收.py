@@ -324,6 +324,15 @@ def make_probe(source: str, path: Path) -> None:
     && Math.abs(bounds.top - (innerHeight - bounds.bottom)) < 2,
     bounds ? `${bounds.left},${bounds.top},${bounds.width},${bounds.height}` : '未找到弹窗');
   const chooser = picker?.querySelector('select[name=model]');
+  const search = picker?.querySelector('input[type=search]');
+  if (search) { search.value = 'not-found'; search.dispatchEvent(new Event('input')); }
+  check('模型搜索显示空态且保留自定义入口', picker?.querySelector('.wp-no-match')?.hidden === false
+    && picker.querySelector('[data-value="deepseek-test"]')?.hidden === true
+    && picker.querySelector('[data-value="__custom__"]')?.hidden === false);
+  if (search) { search.value = 'DEEPSEEK'; search.dispatchEvent(new Event('input')); }
+  check('模型搜索按模型 ID 匹配且不区分大小写', picker?.querySelector('[data-value="deepseek-test"]')?.hidden === false
+    && picker.querySelector('.wp-no-match')?.hidden === true);
+  if (search) { search.value = ''; search.dispatchEvent(new Event('input')); }
   const keyField = picker?.querySelector('input[name=secret]');
   check('每个供应商有小标识，当前项选中且模型正确', picker?.querySelectorAll('.wp-provider-mark').length === 3
     && picker.querySelector('input[name=provider]:checked')?.value === 'deepseek' && chooser?.value === 'deepseek-test');

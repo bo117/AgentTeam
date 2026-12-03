@@ -386,6 +386,11 @@ class ServerAuth:
         return Response.json({"ok": True}, headers=[("set-cookie", cookie)])
 
 
+def _agentbus_worker_path(scope: dict) -> bool:
+    return (scope.get('method', '').upper() == 'POST' and
+            scope.get('path', '').rstrip('/') in ('/api/agentbus/poll', '/api/agentbus/reply'))
+
+
 def request_trusted(scope: dict) -> tuple[bool, str]:
     """这个请求是不是可信的本机来源。返回 (可信, 拒绝原因)。
 
@@ -511,6 +516,21 @@ class WS:
 # ================================================================== 应用
 
 
+async def _agentbus_call(action: str, body: dict, *, owner: str = '', token: str = '') -> Response:
+    from . import agentbus
+
+    try:
+        result = await asyncio.to_thread(agentbus.worker if token else agentbus.host,
+                                         token or owner, action, body)
+    except PermissionError as exc:
+        return Response.error(401, str(exc))
+    except LookupError as exc:
+        return Response.error(404, str(exc))
+    except ValueError as exc:
+        return Response.error(400, str(exc))
+    return Response.json({'ok': True, **result}, headers=[('cache-control', 'no-store')])
+
+
 class MiniApp:
     """路由表驱动的极简 ASGI 应用。
 
@@ -600,7 +620,7 @@ class MiniApp:
                 try:
                     from . import enterprise as _enterprise
 
-                    if _enterprise.enabled():
+                    if _enterprise.enabled() and not _agentbus_worker_path(scope):
                         headers = _header_map(scope)
                         authz = (headers.get("authorization") or "").strip()
                         if authz.lower().startswith("bearer "):
@@ -657,6 +677,18 @@ class MiniApp:
             log.warning("拒绝可疑请求 %s %s：%s", method, path, why)
             await Response.error(403, f"拒绝访问：{why}").send(send)
             return
+        if _agentbus_worker_path(scope):
+            headers = _header_map(scope)
+            parts = headers.get('authorization', '').split()
+            if len(parts) != 2 or parts[0].lower() != 'bearer' or not parts[1].startswith('abt_'):
+                await Response.error(401, '需要智能体邀请凭据').send(send)
+                return
+            if scope.get('scheme') != 'https' and (ServerAuth.server_mode() or
+                    (scope.get('client') or ('',))[0] not in _LOCAL_HOSTNAMES):
+                await Response.error(403, '远程接入必须使用 HTTPS').send(send)
+            response = await _agentbus_call(path.rsplit('/', 1)[1], await _read_body(receive), token=parts[1])
+            await response.send(send)
+            return
         if enterprise_ctx is not None:
             from .enterprise import allowed as _enterprise_allowed
 
@@ -688,6 +720,29 @@ class MiniApp:
             if not public and not self.auth.authenticated(scope):
                 await Response.error(401, "请先登录").send(send)
                 return
+
+        if method == 'POST' and path == '/api/agentbus/host':
+            peer = (scope.get('client') or ('',))[0]
+            if enterprise_ctx is not None:
+                uid = enterprise_ctx.get('uid')
+                if not uid:
+                    await Response.error(401, '缺少已认证的企业身份').send(send)
+                    return
+                owner = 'enterprise:' + uid
+            elif self.auth is not None:
+                owner = 'server-operator'
+            elif peer in _LOCAL_HOSTNAMES and not ServerAuth.server_mode():
+                owner = 'desktop-operator'
+            else:
+                await Response.error(403, '远程主持人必须登录').send(send)
+                return
+            body = await _read_body(receive)
+            action = body.get('action')
+            if not isinstance(action, str):
+                await Response.error(400, '缺少操作名称').send(send)
+                return
+            await (await _agentbus_call(action, body, owner=owner)).send(send)
+            return
 
         raw_qs = scope.get("query_string") or b""
         query = parse_qs(raw_qs.decode("utf-8", "replace"), keep_blank_values=True)
@@ -816,7 +871,9 @@ async def _read_body(receive: Callable, limit: int = 256 * 1024) -> dict:
         chunk = msg.get("body") or b""
         chunks.append(chunk)
         total += len(chunk)
-        if not msg.get("more_body") or total > limit:
+        if total > limit:
+            return {}
+        if not msg.get("more_body"):
             break
     raw = b"".join(chunks)
     if not raw:
