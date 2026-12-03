@@ -1280,9 +1280,22 @@ class LocalWSAdapter(MessageAdapter):
                     # LLM 精确统计（用量浮层）：TTFT / 输出速度 / 缓存命中 ——
                     # 全部来自流式实测，非估算。
                     data["llm"] = ai.telemetry()
-                    # 左下角 Token Plan 条用：本机累计用量（不编套餐百分比）。
+                    # 左下角 Token Plan 条用：本机月度账本（跨重启），
+                    # session 保留本进程用量，别把「本次」和「本月」混了。
+                    try:
+                        from ..usage import snapshot as _usage_snapshot
+
+                        ledger = await asyncio.to_thread(_usage_snapshot)
+                    except Exception as exc:  # noqa: BLE001
+                        log.warning("读取月度用量账本失败：%s", exc)
+                        ledger = {}
                     data["usage"] = {
-                        "total": int(ai.usage_total.get("total", 0)),
+                        "total": int(ledger.get("used") or 0),
+                        "session": int(ai.usage_total.get("total", 0)),
+                        "month": str(ledger.get("month") or ""),
+                        "quota": int(ledger.get("quota") or 0),
+                        "remaining": int(ledger.get("remaining") or 0),
+                        "source": "local_ledger",
                     }
                     data["stats"] = adapter._agent_ref.status()
                     # 「正在操控你的电脑」指示器的状态
@@ -1373,6 +1386,279 @@ class LocalWSAdapter(MessageAdapter):
                 log.warning("生成控制台状态失败：%s", exc)
                 data["error"] = str(exc)[:200]
             return Response.json(data)
+
+        @app.get("/health")
+        async def health(query: dict) -> Response:
+            return Response.json({
+                "ok": True,
+                "status": "ok",
+                "service": "agentteam",
+                "server_mode": ServerAuth.server_mode(),
+            })
+
+        @app.get("/ready")
+        async def ready(query: dict) -> Response:
+            """给负载均衡/容器探针用：配置能读、数据目录能写才算就绪。"""
+            from ..config import DATA_DIR, get_config
+
+            try:
+                get_config()
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                writable = os.access(DATA_DIR, os.W_OK)
+            except Exception as exc:  # noqa: BLE001
+                return Response.json(
+                    {"ok": False, "ready": False, "detail": type(exc).__name__},
+                    status=503,
+                )
+            if not writable:
+                return Response.json(
+                    {"ok": False, "ready": False, "detail": "数据目录不可写"},
+                    status=503,
+                )
+            return Response.json({"ok": True, "ready": True})
+
+        @app.get("/api/usage")
+        async def get_usage(query: dict) -> Response:
+            """月度 token 账本。前端可以不用，企业侧/监控侧可直接读。"""
+            from ..usage import snapshot as _usage_snapshot
+
+            try:
+                data = await asyncio.to_thread(_usage_snapshot)
+                return Response.json({"ok": True, **data})
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(500, f"读取用量账本失败：{type(exc).__name__}")
+
+        @app.get("/api/enterprise/whoami")
+        async def enterprise_whoami(query: dict) -> Response:
+            from ..identity import current_enterprise
+
+            ctx = current_enterprise()
+            if ctx:
+                return Response.json({"ok": True, "identity": ctx})
+            return Response.json({"ok": True, "identity": {
+                "source": "local", "role": "owner", "tenant_id": "", "user_id": "",
+            }})
+
+        @app.post("/api/enterprise/bootstrap")
+        async def enterprise_bootstrap(query: dict, body: dict) -> Response:
+            """只允许本机初始化，避免公网第一次请求就把企业建走。"""
+            if not _is_local(query):
+                return Response.error(403, "企业初始化只允许在本机执行")
+            from .. import enterprise
+
+            try:
+                created = enterprise.bootstrap(
+                    str(body.get("tenant_name") or "默认企业"),
+                    str(body.get("email") or "admin@local"),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(500, f"初始化失败：{type(exc).__name__}")
+            if created is None:
+                return Response.error(409, "企业已初始化；请用已有管理员 Key 操作")
+            return Response.json({"ok": True, **created,
+                                  "note": "API Key 只显示这一次，请立即保存"})
+
+        def _enterprise_actor() -> tuple[dict[str, Any] | None, Response | None]:
+            from ..identity import current_enterprise
+
+            ctx = current_enterprise()
+            if ctx:
+                return ctx, None
+            # 走到这里说明已经通过浏览器登录（MiniApp.auth）或是本机桌面；
+            # 企业接口不再要求二次登录，但租户范围仍由 API Key 上下文决定。
+            return {"role": "owner", "tenant_id": "", "user_id": "", "source": "local"}, None
+
+        def _enterprise_tenant(ctx: dict[str, Any], requested: str = "") -> str:
+            if ctx.get("tenant_id"):
+                return str(ctx["tenant_id"])
+            return str(requested or "").strip()
+
+        @app.get("/api/enterprise/tenants")
+        async def enterprise_tenants(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            return Response.json({"ok": True, "items": enterprise.list_tenants()})
+
+        @app.post("/api/enterprise/tenants")
+        async def enterprise_create_tenant(query: dict, body: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            try:
+                item = enterprise.create_tenant(str(body.get("name") or ""), actor=ctx)
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(400, str(exc))
+            return Response.json({"ok": True, "item": item})
+
+        @app.get("/api/enterprise/users")
+        async def enterprise_users(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, _first(query, "tenant_id", ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            return Response.json({"ok": True, "items": enterprise.list_users(tenant)})
+
+        @app.post("/api/enterprise/users")
+        async def enterprise_create_user(query: dict, body: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, str(body.get("tenant_id") or ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            try:
+                item = enterprise.create_user(
+                    tenant, str(body.get("email") or ""),
+                    str(body.get("name") or ""), str(body.get("role") or "member"), actor=ctx,
+                )
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(400, str(exc))
+            return Response.json({"ok": True, "item": item})
+
+        @app.get("/api/enterprise/keys")
+        async def enterprise_keys(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, _first(query, "tenant_id", ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            return Response.json({"ok": True, "items": enterprise.list_keys(tenant)})
+
+        @app.post("/api/enterprise/keys")
+        async def enterprise_create_key(query: dict, body: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, str(body.get("tenant_id") or ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            try:
+                raw, item = enterprise.create_key(
+                    tenant, str(body.get("user_id") or ""),
+                    label=str(body.get("label") or ""),
+                    monthly_tokens=int(body.get("monthly_tokens") or 0),
+                    role=str(body.get("role") or ""), actor=ctx,
+                )
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(400, str(exc))
+            return Response.json({"ok": True, "item": item, "api_key": raw,
+                                  "note": "API Key 只显示这一次，请立即保存"})
+
+        @app.post("/api/enterprise/keys/revoke")
+        async def enterprise_revoke_key(query: dict, body: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, str(body.get("tenant_id") or ""))
+            key_id = str(body.get("key_id") or "")
+            if not tenant or not key_id:
+                return Response.error(400, "缺少 tenant_id 或 key_id")
+            ok = enterprise.revoke_key(key_id, tenant, actor=ctx)
+            return Response.json({"ok": ok}) if ok else Response.error(404, "没有这个 Key")
+
+        @app.get("/api/enterprise/usage")
+        async def enterprise_usage(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            tenant = _enterprise_tenant(ctx, _first(query, "tenant_id", ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            user_id = _first(query, "user_id", "")
+            if ctx.get("role") not in ("admin", "owner"):
+                user_id = str(ctx.get("user_id") or "")
+            data = enterprise.usage_summary(
+                tenant, month=_first(query, "month", ""), user_id=user_id,
+                key_id=_first(query, "key_id", ""),
+            )
+            return Response.json({"ok": True, **data})
+
+        @app.get("/api/enterprise/audit")
+        async def enterprise_audit(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, _first(query, "tenant_id", ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            return Response.json({"ok": True, "items": enterprise.list_audit(
+                tenant, limit=int(_first(query, "limit", "200") or 200))})
+
+        @app.post("/api/enterprise/billing/import")
+        async def enterprise_billing_import(query: dict, body: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, str(body.get("tenant_id") or ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            try:
+                result = enterprise.import_billing(
+                    tenant, str(body.get("provider") or ""), str(body.get("month") or ""),
+                    int(body.get("total_tokens") or 0),
+                    float(body.get("amount_usd") or 0),
+                    str(body.get("source") or "manual"),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return Response.error(400, str(exc))
+            return Response.json({"ok": True, **result})
+
+        @app.get("/api/enterprise/billing/reconcile")
+        async def enterprise_billing_reconcile(query: dict) -> Response:
+            from .. import enterprise
+
+            ctx, error = _enterprise_actor()
+            if error:
+                return error
+            if ctx.get("role") not in ("admin", "owner"):
+                return Response.error(403, "需要管理员权限")
+            tenant = _enterprise_tenant(ctx, _first(query, "tenant_id", ""))
+            if not tenant:
+                return Response.error(400, "缺少 tenant_id")
+            return Response.json({"ok": True, **enterprise.reconcile_billing(
+                tenant, _first(query, "provider", ""), _first(query, "month", ""))})
 
         @app.get("/api/status")
         async def status(query: dict) -> Response:
@@ -1623,6 +1909,42 @@ class LocalWSAdapter(MessageAdapter):
             cfg = get_config()
             key = cfg.ai.api_key or ""
             masked = (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("已配置" if key else "")
+
+            def provider_models(preset) -> list[dict[str, Any]]:
+                rows = [
+                    {
+                        "id": m.id,
+                        "label": m.label,
+                        "context_window": m.context_window,
+                        "vision": m.vision,
+                        "recommended": m.recommended,
+                        "reasoning_levels": ["low", "high", "max"] if (
+                            preset.id == "deepseek" and m.id in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
+                        ) else [],
+                    }
+                    for m in preset.models if m.chat_capable
+                ]
+                # 用户手填的模型不在内置清单里时，也要出现在同一份 payload 里，
+                # 否则界面每次打开都要靠「当前值兜底」，企业侧也读不到它。
+                if preset.id == cfg.ai.provider and cfg.ai.model and not any(
+                        row["id"] == cfg.ai.model for row in rows):
+                    try:
+                        from ..ai.model_profile import profile_for
+
+                        ctx = int(cfg.ai.context_window_override or profile_for(cfg.ai.model).context_window)
+                    except Exception:  # noqa: BLE001
+                        ctx = int(cfg.ai.context_window_override or 128_000)
+                    rows.append({
+                        "id": cfg.ai.model,
+                        "label": cfg.ai.model,
+                        "context_window": ctx,
+                        "vision": False,
+                        "recommended": False,
+                        "custom": True,
+                        "reasoning_levels": [],
+                    })
+                return rows
+
             return {
                 "config_path": str(config_path()),
                 "ai": {
@@ -1644,19 +1966,7 @@ class LocalWSAdapter(MessageAdapter):
                         "id": p.id, "label": p.label,
                         "base_url": p.base_url, "key_url": p.key_url,
                         "note": p.note,
-                        "models": [
-                            {
-                                "id": m.id,
-                                "label": m.label,
-                                "context_window": m.context_window,
-                                "vision": m.vision,
-                                "recommended": m.recommended,
-                                "reasoning_levels": ["low", "high", "max"] if (
-                                    p.id == "deepseek" and m.id in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
-                                ) else [],
-                            }
-                            for m in p.models if m.chat_capable
-                        ],
+                        "models": provider_models(p),
                     }
                     for p in PRESETS.values()
                 ],
@@ -1830,7 +2140,15 @@ class LocalWSAdapter(MessageAdapter):
                 node: dict[str, Any] = {}
                 for k in ("provider", "model", "base_url"):
                     if isinstance(ai.get(k), str) and (k != "provider" or ai[k].strip()):
-                        node[k] = ai[k].strip()
+                        value = ai[k].strip()
+                        if k == "model" and (len(value) > 200 or any(ord(ch) < 32 for ch in value)):
+                            return Response.error(400, "模型 ID 过长或包含控制字符")
+                        if k == "base_url" and value:
+                            if len(value) > 500 or any(ch.isspace() for ch in value):
+                                return Response.error(400, "接口地址过长或包含空白字符")
+                            if not value.lower().startswith(("http://", "https://")):
+                                return Response.error(400, "接口地址必须是 http:// 或 https://")
+                        node[k] = value
                 if "provider" in node:
                     from ..ai.providers import normalize_provider_id
                     from ..config import get_config, provider_environment_lock

@@ -33,6 +33,7 @@ import mimetypes
 import os
 import secrets
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -300,7 +301,7 @@ _AUTH_COOKIE = "agentteam_session"
 _AUTH_PUBLIC_PATHS = frozenset({
     "/", "/index.html", "/styles.css", "/app.js", "/avatar.svg",
     "/release.json", "/agentteam-ui.png", "/agentteam.png", "/agentteam.ico",
-    "/server-auth.js",
+    "/server-auth.js", "/health", "/ready",
 })
 
 
@@ -572,7 +573,54 @@ class MiniApp:
         kind = scope.get("type", "")
         try:
             if kind == "http":
-                await self._http(scope, receive, send)
+                # 企业部署的日志/排障要能跨服务追一条请求。入口统一生成，
+                # 所有响应（包括 401/403/静态文件）都带同一个 X-Request-ID。
+                request_id = uuid.uuid4().hex
+                started = time.perf_counter()
+                method = (scope.get("method") or "GET").upper()
+                path = scope.get("path", "/")
+
+                async def send_with_id(message: dict) -> None:
+                    if message.get("type") == "http.response.start":
+                        headers = list(message.get("headers") or [])
+                        headers.append((b"x-request-id", request_id.encode("ascii")))
+                        headers.append((b"x-content-type-options", b"nosniff"))
+                        headers.append((b"x-frame-options", b"SAMEORIGIN"))
+                        headers.append((b"referrer-policy", b"no-referrer"))
+                        message = {**message, "headers": headers}
+                        log.info(
+                            "http %s %s -> %s %.0fms rid=%s",
+                            method, path, message.get("status", 0),
+                            (time.perf_counter() - started) * 1000, request_id,
+                        )
+                    await send(message)
+
+                scope["wda.request_id"] = request_id
+                enterprise_ctx = None
+                try:
+                    from . import enterprise as _enterprise
+
+                    if _enterprise.enabled():
+                        headers = _header_map(scope)
+                        authz = (headers.get("authorization") or "").strip()
+                        if authz.lower().startswith("bearer "):
+                            enterprise_ctx = _enterprise.resolve_key(authz.split(None, 1)[1])
+                            if enterprise_ctx is None:
+                                await Response.error(401, "API Key 无效或已停用").send(send_with_id)
+                                return
+                        else:
+                            enterprise_ctx = _enterprise.trusted_sso(headers)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("企业身份解析失败：%s", exc)
+
+                from .identity import request_identity
+
+                with request_identity(
+                    uid=(enterprise_ctx or {}).get("uid", ""),
+                    enterprise=enterprise_ctx,
+                ):
+                    await self._http(scope, receive, send_with_id,
+                                     enterprise_ctx=enterprise_ctx)
             elif kind == "websocket":
                 await self._websocket(scope, receive, send)
             elif kind == "lifespan":
@@ -595,7 +643,8 @@ class MiniApp:
                 await send({"type": "lifespan.shutdown.complete"})
                 return
 
-    async def _http(self, scope: dict, receive: Callable, send: Callable) -> None:
+    async def _http(self, scope: dict, receive: Callable, send: Callable,
+                    enterprise_ctx: dict | None = None) -> None:
         path = scope.get("path", "/")
         if len(path) > 1:
             path = path.rstrip("/") or "/"
@@ -608,7 +657,13 @@ class MiniApp:
             log.warning("拒绝可疑请求 %s %s：%s", method, path, why)
             await Response.error(403, f"拒绝访问：{why}").send(send)
             return
-        if self.auth is not None:
+        if enterprise_ctx is not None:
+            from .enterprise import allowed as _enterprise_allowed
+
+            if not _enterprise_allowed(str(enterprise_ctx.get("role") or "viewer"), method, path):
+                await Response.error(403, "当前 API Key 没有这个操作的权限").send(send)
+                return
+        if self.auth is not None and enterprise_ctx is None:
             if method == "GET" and path == "/api/auth/status":
                 await Response.json({
                     "ok": True,

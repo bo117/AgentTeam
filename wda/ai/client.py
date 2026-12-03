@@ -572,6 +572,15 @@ class AIClient:
                 f"请编辑 配置/配置.yaml 里的 ai.api_key（provider={self.endpoint.provider_label}）。"
             )
 
+        # 套餐额度是硬闸门：额度为 0 表示不限；配置了额度且已用完时，
+        # 不再向供应商发请求，避免「账单已经超了还在继续烧」。
+        try:
+            from ..usage import QuotaExceeded, check_quota
+
+            check_quota()
+        except QuotaExceeded as exc:
+            raise AIError(str(exc), retryable=False) from None
+
         candidates: list[str] = [model or _MODEL_OVERRIDE.get() or self.endpoint.model]
         for m in self.cfg.fallback_models:
             if m and m not in candidates:
@@ -889,6 +898,23 @@ class AIClient:
                 self.usage_total[key] += int(usage.get(src) or 0)
             except (TypeError, ValueError):
                 continue
+
+        # 内存里的 usage_total 只活一个进程；月度账本必须跨重启。
+        # 记录失败只进日志，不能让「记账坏了」把正常回复吞掉。
+        try:
+            from ..usage import record_usage
+
+            prompt_tokens = int(usage.get("prompt_tokens") or 0)
+            completion_tokens = int(usage.get("completion_tokens") or 0)
+            record_usage(
+                prompt=prompt_tokens,
+                completion=completion_tokens,
+                total=int(usage.get("total_tokens") or (prompt_tokens + completion_tokens)),
+                model=str(model or self.endpoint.model),
+                provider=str(self.endpoint.provider_id),
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("月度用量记账失败（不影响本次回复）：%s", exc)
 
         self._record_stats(usage, timing, latency, model)
         # >> 非流式路径原来永远拿不到思考内容 <<
