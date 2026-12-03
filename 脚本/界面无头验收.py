@@ -343,10 +343,18 @@ def make_probe(source: str, path: Path) -> None:
   check('选择其他供应商时更新模型并清空上一家的密钥', switchedModel?.options[1]?.value === 'gpt-test' && switchedKey?.value === '');
   check('未声明能力的模型不显示 Max', !reopened?.querySelector('[data-level="max"]'));
   if (switchedModel) switchedModel.value = 'gpt-test';
+  const customField = reopened?.querySelector('.wp-custom-model');
+  const customInput = reopened?.querySelector('input[name=custom_model]');
+  if (switchedModel) {
+    switchedModel.value = '__custom__';
+    switchedModel.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  check('自定义模型输入可见且可填写', !!customField && !customField.hidden && !!customInput);
+  if (customInput) customInput.value = 'custom-test-model';
   reopened?.querySelector('button[type=submit]')?.click();
   await sleep(80);
   const write = window.__settingsWrites?.at(-1)?.ai;
-  check('保存发送所选供应商及模型，关闭后焦点还原', write?.provider === 'openai' && write?.model === 'gpt-test'
+  check('保存发送所选供应商及自定义模型，关闭后焦点还原', write?.provider === 'openai' && write?.model === 'custom-test-model'
     && !('api_key' in write) && !q('#workspace-provider-dialog') && document.activeElement === pickerTrigger);
   testSettings.provider_locked = true;
   pickerTrigger.click();
@@ -359,6 +367,14 @@ def make_probe(source: str, path: Path) -> None:
   delete testSettings.provider_locked;
   testSettings.providers = initialProviders;
   testSettings.ai = initialAI;
+  q('#plan-gauge')?.click();
+  await sleep(30);
+  const planPop = q('#plan-pop-root');
+  check('Token Plan 有独立明细且不冒充供应商余额', planPop?.classList.contains('open')
+    && planPop.textContent.includes('Token Plan') && planPop.textContent.includes('不是供应商账户余额'));
+  planPop?.querySelector('.x')?.click();
+  await sleep(20);
+  check('Token Plan 明细可关闭', !planPop?.classList.contains('open'));
   const ex = q('.workspace-example'), exInput = q('#input');
   ex?.click();
   check('示例只填草稿，不发送', exInput.value === ex?.dataset.example && window.__uiTest.sent.length === 0 && document.activeElement === exInput);

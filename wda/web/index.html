@@ -3280,22 +3280,66 @@ svg { display: block; }
 .mpop.open{ display:block; opacity:1; animation:none; }
 .cpop.open, .amenu.open, .ctxmenu.open{ display: block; animation: xb-pop-in .12s var(--xb-ease-in-out); }
 @keyframes xb-pop-in{ 0%{ opacity: 0; } }
-.mpop{ width: 560px; max-width: calc(100vw - 24px); padding: 12px; }
+.mpop{ width: 620px; max-width: calc(100vw - 24px); padding: 12px; }
 .mpop-grid{ display: flex; gap: 12px; min-height: 300px; }
-.mpop-col{ width: 210px; flex: none; overflow-y: auto; max-height: 380px; }
+.mpop-col{ width: 270px; flex: none; overflow-y: auto; max-height: 380px; }
 .mpop-detail{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mpop-item{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
   border-radius: var(--xb-radius-sm);
-  padding: 7px 10px;
+  padding: 5px 8px;
   font-size: 13px;
   cursor: pointer;
   color: var(--xb-alias-label-primary);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
+.mpop-item .wp-provider-mark{
+  width: 20px; height: 20px; flex-basis: 20px;
+  border-radius: 5px; font-size: 8px;
+}
+.mpop-item .mi-name{
+  min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis;
+}
+.mpop-item .mi-tags{ display: flex; gap: 4px; flex: none; }
+.mpop-tag{
+  border-radius: 6px; padding: 0 5px;
+  font-size: 10px; line-height: 16px;
+  color: var(--xb-alias-label-tertiary);
+  background: var(--xb-alias-fill-l2);
+}
+.mpop-tag.hot{ color: #9a4b2e; background: #fbeee7; }
+.mpop-tag.free{ color: #2f6b4f; background: #e9f4ee; }
+.mpop-item .mi-meta{
+  margin-left: auto; flex: none;
+  color: var(--xb-alias-label-tertiary);
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.mpop-item .mi-check{
+  width: 14px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--xb-alias-state-business-primary);
+}
+.mpop-item .mi-check svg{ width: 14px; height: 14px; }
 .mpop-item:hover{ background: var(--xb-alias-interactive-bg-hover); }
 .mpop-item.on{ background: var(--xb-alias-interactive-bg-hover); font-weight: 500; }
+.mpop-item.mpop-custom{
+  margin-top: 6px; border-top: .5px solid var(--xb-alias-border-l1);
+  border-radius: 0 0 var(--xb-radius-sm) var(--xb-radius-sm);
+  color: var(--xb-alias-label-secondary);
+}
+.mpop-custom-form{ display: grid; gap: 8px; margin-top: 8px; }
+.mpop-custom-form label{ display: grid; gap: 4px; font-size: 12px; color: var(--xb-alias-label-tertiary); }
+.mpop-custom-form input{
+  width: 100%; min-height: 34px; padding: 6px 8px;
+  border: 1px solid var(--xb-alias-border-l2); border-radius: 7px;
+  background: var(--xb-alias-bg-base); color: var(--xb-alias-label-primary);
+  font: inherit;
+}
+.mpop-custom-form .actions{ display: flex; gap: 6px; margin-top: 2px; }
 .cpop{ width: 360px; padding: 14px 16px; }
 .cpop-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cpop-big{ font-size: 30px; font-weight: 600; line-height: 36px; }
@@ -5776,7 +5820,10 @@ body{ background:#f5f7fa; color:#263445; }
 #desktop-update-notes { white-space:pre-wrap; max-height:30vh; overflow:auto; overflow-wrap:anywhere; }
 #desktop-update-level { font-size:12px; color:#3c5266; }
 #desktop-update-level[data-level="security"] { color:#90362e; font-weight:650; }
-.sb-usage summary { padding:4px 8px; color:#465b6b; font-size:12px; cursor:pointer; }
+.sb-usage { display: flex; flex-direction: column; gap: 1px; }
+.sb-usage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 2px; color: #465b6b; font-size: 12px; }
+.sb-usage-note { color: var(--xb-alias-label-quaternary); font-size: 11px; font-weight: 400; }
+#plan-gauge:focus-visible, #gauge:focus-visible { outline: 2px solid #59779e; outline-offset: 1px; }
 .frame[data-sidebar-collapsed] .sb-usage { display:none; }
 @media (max-width:760px) {
   #desktop-update { position:fixed; z-index:5; bottom:6px; left:6px; background:#edf2f5; border-radius:5px; }
@@ -5829,7 +5876,33 @@ body{ background:#f5f7fa; color:#263445; }
 #workspace-provider-dialog .wp-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-provider-mark { display: inline-grid; place-items: center; flex: 0 0 23px; width: 23px; height: 23px; border-radius: 6px; color: #fff; background: var(--wp-mark, #5c5753); font: 700 9px/1 system-ui,sans-serif; letter-spacing: -.2px; }
 #workspace-provider-dialog .wp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-#workspace-provider-dialog :is(input[type=password], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
+#workspace-provider-dialog .wp-model-field { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }
+#workspace-provider-dialog .wp-field-label { font-size: 13px; font-weight: 600; }
+#workspace-provider-dialog .wp-model-list {
+  display: grid; gap: 2px; max-height: min(230px, 34vh); overflow: auto;
+  padding: 3px; border: 1px solid var(--wp-line); border-radius: 9px;
+  background: var(--wp-field); overscroll-behavior: contain;
+}
+#workspace-provider-dialog .wp-model-option {
+  display: flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 5px 8px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--wp-fg); text-align: left;
+  font: inherit; cursor: pointer;
+}
+#workspace-provider-dialog .wp-model-option:hover { background: var(--wp-hover); }
+#workspace-provider-dialog .wp-model-option.on { background: var(--wp-active); }
+#workspace-provider-dialog .wp-model-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+#workspace-provider-dialog .wp-model-mark { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px; color: #fff; background: var(--wp-mark, #5c5753); font: 700 9px/1 system-ui, sans-serif; }
+#workspace-provider-dialog .wp-model-sub { margin-top: 2px; color: var(--wp-muted); font-size: 10px; font-weight: 400; }
+#workspace-provider-dialog .wp-model-tags { display: flex; gap: 4px; flex: none; }
+#workspace-provider-dialog .wp-model-tag { padding: 0 5px; border-radius: 6px; background: var(--wp-hover); color: var(--wp-muted); font-size: 10px; line-height: 16px; font-weight: 500; }
+#workspace-provider-dialog .wp-model-meta { flex: none; color: var(--wp-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+#workspace-provider-dialog .wp-model-check { width: 14px; flex: none; color: var(--wp-accent); text-align: center; }
+#workspace-provider-dialog .wp-model-custom { margin-top: 4px; border-top: 1px solid var(--wp-line); border-radius: 0 0 7px 7px; color: var(--wp-muted); font-weight: 500; }
+#workspace-provider-dialog .wp-custom-model { grid-column: 1 / -1; }
+#workspace-provider-dialog .wp-custom-model[hidden] { display: none; }
+#workspace-provider-dialog .wp-secret { grid-column: 1 / -1; }
+#workspace-provider-dialog :is(input[type=password], input[name=custom_model], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
 #workspace-provider-dialog p { margin: 10px 0 13px; font-size: 12px; color: var(--wp-muted); }
 #workspace-provider-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #workspace-provider-dialog .btn.s { color: var(--wp-fg); background: var(--wp-hover); }
@@ -6122,16 +6195,19 @@ body{ background:#f5f7fa; color:#263445; }
       </details>
       <div class="sb-foot">
         <button id="desktop-update" type="button" hidden>更新</button>
-        <details class="sb-usage"><summary>用量</summary>
-        <div class="sb-ctxmeter" id="plan-gauge" title="Token Plan：正在读用量…">
+        <div class="sb-usage">
+        <div class="sb-usage-head"><span>用量与余额</span><span class="sb-usage-note">本机统计</span></div>
+        <div class="sb-ctxmeter" id="plan-gauge" role="button" tabindex="0"
+             aria-haspopup="dialog" title="查看 Token Plan 用量">
           <div class="bar"><div class="fill" id="plan-fill" style="width:0%"></div></div>
           <span class="t" id="plan-txt">Token Plan</span>
         </div>
-        <div class="sb-ctxmeter" id="gauge" title="上下文占用，点一下看明细">
+        <div class="sb-ctxmeter" id="gauge" role="button" tabindex="0"
+             aria-haspopup="dialog" title="上下文占用，点一下看明细">
           <div class="bar"><div class="fill" id="gauge-fill" style="width:0%"></div></div>
           <span class="t" id="gauge-txt">0%</span>
         </div>
-        </details>
+        </div>
         <div class="sb-userrow">
           <span class="ava" id="foot-ava">M</span>
           <span class="nm" id="foot-name">me</span>
@@ -7902,6 +7978,22 @@ function renderAskCard(a) {
     };
   });
   gauge.onclick = () => openContextPop($('gauge'));
+  const planGauge = $('plan-gauge');
+  if (planGauge) {
+    planGauge.onclick = () => openPlanPop();
+    planGauge.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openPlanPop();
+      }
+    };
+  }
+  gauge.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openContextPop($('gauge'));
+    }
+  };
   $('ctx-ring').onclick = ev => { ev.stopPropagation(); openContextPop($('ctx-ring')); };
   $('btn-abort').onclick = () => abortNow();
 
@@ -8152,19 +8244,22 @@ function renderAskCard(a) {
     if (pFill && pTxt && pBox) {
       if (quota > 0) {
         const pp = Math.min(100, usedTokens / quota * 100);
+        const left = Math.max(0, quota - usedTokens);
         pFill.style.width = pp.toFixed(2) + '%';
-        pTxt.textContent = fmtNum(usedTokens) + ' / ' + fmtNum(quota);
+        pTxt.textContent = '余 ' + fmtNum(left);
         pBox.className = 'sb-ctxmeter'
           + (pp >= 90 ? ' crit' : pp >= 70 ? ' warn' : '');
         pBox.title = 'Token Plan（' + (plan.name || '自定义') + '）：已用 '
-          + fmtNum(usedTokens) + '，剩余 ' + fmtNum(Math.max(0, quota - usedTokens))
+          + fmtNum(usedTokens) + '，剩余 ' + fmtNum(left)
           + '（本机累计统计）';
+        pBox.setAttribute('aria-label', 'Token Plan 剩余 ' + fmtNum(left) + ' tokens，查看明细');
       } else {
         pFill.style.width = '0%';
         pTxt.textContent = 'Token Plan · 未配置';
         pBox.className = 'sb-ctxmeter';
         pBox.title = '本机累计 ' + fmtNum(usedTokens) + ' tokens。'
           + '在 配置/配置.yaml 的 plan 段填 monthly_tokens 后显示套餐进度。';
+        pBox.setAttribute('aria-label', 'Token Plan 未配置，查看说明');
       }
     }
     gauge.className = 'sb-ctxmeter' + (lvl ? ' ' + lvl : '');
@@ -10535,8 +10630,13 @@ function renderAskCard(a) {
       <form>
         <fieldset><legend>模型供应商</legend><div class="wp-options"></div></fieldset>
         <div class="wp-fields">
-          <label>模型<select name="model"></select></label>
-          <label>API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
+          <div class="wp-model-field">
+            <span class="wp-field-label">模型</span>
+            <div class="wp-model-list" role="listbox" aria-label="模型"></div>
+            <select name="model" hidden></select>
+          </div>
+          <label class="wp-secret">API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
+          <label class="wp-custom-model" hidden>自定义模型 ID<input name="custom_model" autocomplete="off" spellcheck="false" placeholder="例如 deepseek-v4-pro"></label>
         </div>
         <fieldset class="wp-reason"><legend>推理档位</legend><div class="wp-levels"></div><p class="wp-level-help" role="status"></p></fieldset>
         <p id="workspace-provider-status" role="status"></p>
@@ -10547,7 +10647,9 @@ function renderAskCard(a) {
       </form>`;
     const trigger = document.activeElement;
     const form = dialog.querySelector('form');
-    const {model, secret} = form.elements;
+    const {model, secret, custom_model: customModel} = form.elements;
+    const customModelBox = dialog.querySelector('.wp-custom-model');
+    const modelList = dialog.querySelector('.wp-model-list');
     const status = dialog.querySelector('#workspace-provider-status');
     const levelsBox = dialog.querySelector('.wp-levels');
     const levelsHelp = dialog.querySelector('.wp-level-help');
@@ -10585,6 +10687,8 @@ function renderAskCard(a) {
     model.addEventListener('change', () => {
       effort = '';
       effortChanged = true;
+      customModelBox.hidden = model.value !== '__custom__';
+      if (!customModelBox.hidden) customModel.focus();
       renderEffort();
     });
     const names = {anthropic: 'Claude · Anthropic', openai: 'GPT · OpenAI'};
@@ -10614,15 +10718,63 @@ function renderAskCard(a) {
       optionsBox.appendChild(option);
     }
     const submit = form.querySelector('[type="submit"]');
+    const drawModelList = (entry) => {
+      if (!modelList) return;
+      modelList.replaceChildren();
+      const models = ((entry && entry.models) || []).map(item => typeof item === 'string' ? {id: item} : item);
+      const addRow = (id, label, tags, meta, selected, custom = false) => {
+        const row = el('button', 'wp-model-option' + (selected ? ' on' : '') + (custom ? ' wp-model-custom' : ''));
+        row.type = 'button';
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', String(selected));
+        const mark = providerMark(entry?.id || 'custom', label || id);
+        mark.classList.replace('wp-provider-mark', 'wp-model-mark');
+        row.append(mark);
+        const name = el('span', 'wp-model-name', label || id || '跟随供应商推荐');
+        if (id && id !== '__custom__' && label && label !== id) name.append(el('small', 'wp-model-sub', id));
+        row.append(name);
+        if (tags.length) {
+          const box = el('span', 'wp-model-tags');
+          for (const tag of tags) box.append(el('span', 'wp-model-tag', tag));
+          row.append(box);
+        }
+        row.append(el('span', 'wp-model-meta', meta || ''));
+        row.append(el('span', 'wp-model-check', selected ? '✓' : ''));
+        row.onclick = () => {
+          model.value = id;
+          model.dispatchEvent(new Event('change', {bubbles: true}));
+          drawModelList(entry);
+          if (id === '__custom__') customModel.focus();
+        };
+        modelList.append(row);
+      };
+      addRow('', '跟随供应商推荐', ['默认'], '', model.value === '');
+      for (const m of models) {
+        const tags = [];
+        if (m.recommended) tags.push('推荐');
+        if (m.vision) tags.push('视觉');
+        if (Number(m.context_window || 0) >= 1_000_000) tags.push('1M');
+        if (tags.length > 2) tags.length = 2;
+        addRow(m.id, m.label || m.id, tags, m.context_window ? fmtCtx(m.context_window) : '',
+          model.value === m.id);
+      }
+      if (model.value && model.value !== '__custom__' && !models.some(m => m.id === model.value)) {
+        addRow(model.value, model.value, ['自定义'], '', true, true);
+      }
+      addRow('__custom__', '配置自定义模型', [], '', model.value === '__custom__', true);
+    };
+
     const refreshChoices = () => {
       const entry = selected;
       submit.disabled = !entry;
-      model.disabled = secret.disabled = !entry;
+      model.disabled = secret.disabled = customModel.disabled = !entry;
       model.replaceChildren(new Option('跟随供应商推荐', ''));
       secret.value = '';
       secret.placeholder = '留空使用已保存的密钥';
       effort = entry?.id === current.provider && !effortChanged ? String(current.reasoning_effort || '').toLowerCase() : '';
       if (!entry) {
+        customModelBox.hidden = true;
+        if (modelList) modelList.replaceChildren();
         renderEffort();
         status.textContent = '环境变量指定的供应商不在列表中，当前不可切换。';
         return;
@@ -10631,17 +10783,27 @@ function renderAskCard(a) {
         const id = typeof item === 'string' ? item : item.id;
         if (id) model.add(new Option(item.label || id, id));
       }
+      model.add(new Option('自定义模型…', '__custom__'));
       if (entry.id === current.provider && current.model) {
         if (![...model.options].some(item => item.value === current.model)) model.add(new Option(current.model, current.model));
         model.value = current.model;
       }
+      customModelBox.hidden = true;
+      customModel.value = '';
+      drawModelList(entry);
       renderEffort();
       status.textContent = locked ? '模型供应商由环境变量指定。' : '首次连接时，请填写所选供应商的 API 密钥。';
     };
     form.onsubmit = async event => {
       event.preventDefault();
       if (!selected || submit.disabled) return;
-      const data = {provider: selected.id, model: model.value};
+      const customId = customModel.value.trim();
+      if (model.value === '__custom__' && !customId) {
+        status.textContent = '请填写自定义模型 ID。';
+        customModel.focus();
+        return;
+      }
+      const data = {provider: selected.id, model: model.value === '__custom__' ? customId : model.value};
       if (effortChanged || effortSupported) data.reasoning_effort = effort;
       if (secret.value.trim()) {
         data.api_key = secret.value.trim();
@@ -10832,6 +10994,8 @@ const EFF_DESC = [
   '只给支持的模型；否则等同高',
 ];
     let curModel = ai.model || '';
+    let curBaseUrl = String(ai.base_url || '');
+    let customMode = false;
     let curEff = String(ai.reasoning_effort || '').toLowerCase();
 
     function render() {
@@ -10918,6 +11082,8 @@ const EFF_DESC = [
           if (x.id === curProvider) return;
           curProvider = x.id;
           curModel = '';
+          curBaseUrl = '';
+          customMode = false;
           render();
         };
         pRow.appendChild(b);
@@ -10928,14 +11094,116 @@ const EFF_DESC = [
       head.textContent = (prov ? prov.label : '') + ' · 模型';
       lst.appendChild(head);
       const it0 = el('div', 'mpop-item' + (!curModel ? ' on' : ''));
-      it0.textContent = '（跟随默认推荐）';
-      it0.onclick = () => { curModel = ''; render(); };
+      it0.append(providerMark(prov?.id || 'ai', 'AI'));
+      it0.append(el('span', 'mi-name', '跟随默认推荐'));
+      const it0Tags = el('span', 'mi-tags');
+      it0Tags.append(el('span', 'mpop-tag', '默认'));
+      it0.append(it0Tags, el('span', 'mi-meta', ''), el('span', 'mi-check', ''));
+      it0.onclick = () => { curModel = ''; curBaseUrl = ''; customMode = false; render(); };
       lst.appendChild(it0);
+
+      const checkSvg = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">'
+        + '<path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      const modelRow = (id, label, tags, meta, selected, extra = '') => {
+        const row = el('div', 'mpop-item' + (selected ? ' on' : '') + (extra ? ' ' + extra : ''));
+        row.append(providerMark(prov?.id || 'ai', label || id));
+        row.append(el('span', 'mi-name', label || id));
+        if (tags.length) {
+          const box = el('span', 'mi-tags');
+          for (const tag of tags) box.append(el('span', 'mpop-tag' + (tag.cls ? ' ' + tag.cls : ''), tag.text));
+          row.append(box);
+        }
+        row.append(el('span', 'mi-meta', meta || ''));
+        const check = el('span', 'mi-check');
+        if (selected) check.innerHTML = checkSvg;
+        row.append(check);
+        return row;
+      };
       for (const m of ms) {
-        const it = el('div', 'mpop-item' + (m.id === curModel ? ' on' : ''));
-        it.textContent = m.id + (m.recommended ? '　· 推荐' : '');
-        it.onclick = () => { curModel = m.id; render(); };
-        lst.appendChild(it);
+        const tags = [];
+        if (m.recommended) tags.push({text: '推荐'});
+        if (m.vision) tags.push({text: '视觉'});
+        if (Number(m.context_window || 0) >= 1_000_000) tags.push({text: '1M'});
+        if (tags.length > 2) tags.length = 2;
+        const row = modelRow(
+          m.id,
+          m.label || m.id,
+          tags,
+          m.context_window ? fmtCtx(m.context_window) : '',
+          m.id === curModel,
+        );
+        row.onclick = () => {
+          curModel = m.id;
+          curBaseUrl = '';
+          customMode = false;
+          render();
+        };
+        lst.appendChild(row);
+      }
+
+      if (curModel && !ms.some(m => m.id === curModel)) {
+        const row = modelRow(curModel, curModel, [{text: '自定义', cls: 'hot'}], '', true);
+        row.onclick = () => { customMode = false; render(); };
+        lst.appendChild(row);
+      }
+
+      const customRow = el('div', 'mpop-item mpop-custom' + (customMode ? ' on' : ''));
+      customRow.setAttribute('role', 'button');
+      customRow.setAttribute('tabindex', '0');
+      customRow.append(providerMark('custom', '自'), el('span', 'mi-name', '配置自定义模型'),
+        el('span', 'mi-meta', ''));
+      const openCustom = () => { customMode = true; render(); };
+      customRow.onclick = openCustom;
+      customRow.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openCustom(); }
+      };
+      lst.appendChild(customRow);
+
+      if (customMode) {
+        const detail = p.querySelector('.mpop-detail');
+        detail.replaceChildren();
+        detail.append(el('h5', null, '配置自定义模型'));
+        const form = el('div', 'mpop-custom-form');
+        const idLabel = el('label');
+        idLabel.append(document.createTextNode('模型 ID'));
+        const idInput = el('input');
+        idInput.placeholder = '例如 deepseek-v4-pro';
+        idInput.value = curModel;
+        idLabel.append(idInput);
+        const baseLabel = el('label');
+        baseLabel.append(document.createTextNode('接口地址（可选）'));
+        const baseInput = el('input');
+        baseInput.placeholder = '留空使用供应商默认地址';
+        baseInput.value = curBaseUrl;
+        baseLabel.append(baseInput);
+        const hint = el('div', 'mpop-kv');
+        hint.style.margin = '0';
+        hint.textContent = '模型 ID 会原样发给「' + (prov?.label || curProvider) + '」。'
+          + '接口地址只在这个模型需要单独网关时填写。';
+        const err = el('div', 'mpop-kv');
+        err.style.cssText = 'margin:0;color:var(--xb-alias-state-error-primary)';
+        const actions = el('div', 'actions');
+        const use = el('button', 'btn p', '使用此模型');
+        use.type = 'button';
+        use.onclick = () => {
+          const id = idInput.value.trim();
+          if (!id) {
+            err.textContent = '模型 ID 不能为空。';
+            idInput.focus();
+            return;
+          }
+          curModel = id;
+          curBaseUrl = baseInput.value.trim();
+          customMode = false;
+          render();
+        };
+        const cancel = el('button', 'btn s', '取消');
+        cancel.type = 'button';
+        cancel.onclick = () => { customMode = false; render(); };
+        actions.append(cancel, use);
+        form.append(idLabel, baseLabel, hint, err);
+        detail.append(form, actions);
+        return;
       }
 
       // 思考强度：行式（点击展开档位 + 滑块，参照图样式）
@@ -11052,6 +11320,7 @@ const EFF_DESC = [
             protocol: curProto,
           },
         };
+        if (curBaseUrl) payload.ai.base_url = curBaseUrl;
         try {
           const r = await (await fetch('/api/settings', {
             method: 'POST',
@@ -11198,10 +11467,57 @@ const EFF_DESC = [
     }
     renderContextPop();
     p.classList.add('open');
+    $('plan-pop-root')?.classList.remove('open');
     // 顶部右侧固定弹出（不跟侧栏底部锚点走）
     p.style.left = 'auto';
     p.style.right = '12px';
     p.style.top = '52px';
+  }
+
+  function openPlanPop() {
+    let p = $('plan-pop-root');
+    if (!p) {
+      p = el('div', 'cpop'); p.id = 'plan-pop-root';
+      document.body.appendChild(p);
+      document.addEventListener('click', ev => {
+        if (!ev.target.closest('#plan-pop-root') && !ev.target.closest('#plan-gauge')) {
+          p.classList.remove('open');
+        }
+      }, true);
+      window.addEventListener('blur', () => p.classList.remove('open'));
+      window.addEventListener('resize', () => p.classList.remove('open'));
+    }
+    renderPlanPop();
+    p.classList.add('open');
+    $('cpop-root')?.classList.remove('open');
+    p.style.left = 'auto';
+    p.style.right = '12px';
+    p.style.top = '52px';
+  }
+
+  function renderPlanPop() {
+    const p = $('plan-pop-root');
+    if (!p) return;
+    const plan = (ST.settings || {}).plan || {};
+    const used = Number(window.__usageTotal || 0);
+    const quota = Number(plan.monthly_tokens || 0);
+    const left = Math.max(0, quota - used);
+    const pct = quota > 0 ? Math.min(100, used / quota * 100) : 0;
+    const color = pct >= 90 ? 'var(--xb-alias-state-error-primary)'
+      : pct >= 70 ? 'var(--xb-alias-state-warn-primary)' : 'var(--xb-alias-state-business-primary)';
+    p.innerHTML =
+      '<div class="cpop-head"><b>Token Plan</b><button class="x" title="关闭">&times;</button></div>'
+      + (quota > 0
+        ? `<div class="cpop-big">${fmtNum(left)}<span>剩余 tokens · 已用 ${fmtNum(used)} / ${fmtNum(quota)}</span></div>`
+        : `<div class="cpop-big">未配置套餐<span>本机累计 ${fmtNum(used)} tokens</span></div>`)
+      + `<div class="cpop-bar"><i style="width:${pct}%;background:${color}"></i></div>`
+      + `<div class="cpop-row"><span class="dot" style="background:${color}"></span>套餐额度<b>${quota ? fmtNum(quota) : '—'}</b></div>`
+      + `<div class="cpop-row"><span class="dot" style="background:var(--xb-alias-label-quaternary)"></span>已用<b>${fmtNum(used)}</b></div>`
+      + `<div class="cpop-row"><span class="dot" style="background:var(--xb-alias-label-quaternary)"></span>剩余<b>${quota ? fmtNum(left) : '—'}</b></div>`
+      + '<div class="cpop-foot">这是本机按 token 累计的套餐用量，不是供应商账户余额。'
+      + (quota ? '' : '在 配置/配置.yaml 的 plan 段填 monthly_tokens 后显示进度。')
+      + '</div>';
+    p.querySelector('.x').onclick = () => p.classList.remove('open');
   }
 
   function renderContextPop() {
@@ -12236,7 +12552,7 @@ const EFF_DESC = [
 
     // ---- 开机自动启动
     const rAuto = mkRow('开机自动启动',
-      '开机后自动运行Agent Team。开启后每次登录 Windows 都会自己起来。');
+      '开机后自动运行 Agent Team。开启后每次登录 Windows 都会自己起来。');
     const autoSw = el('div', 'eff-seg');
     const autoBtns = [
       { t: '开启', on: true }, { t: '关闭', on: false },
