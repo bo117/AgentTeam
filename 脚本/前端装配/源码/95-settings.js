@@ -396,7 +396,7 @@
 
     // ---- 开机自动启动
     const rAuto = mkRow('开机自动启动',
-      '开机后自动运行Agent Team。开启后每次登录 Windows 都会自己起来。');
+      '开机后自动运行AgentTeam。开启后每次登录 Windows 都会自己起来。');
     const autoSw = el('div', 'eff-seg');
     const autoBtns = [
       { t: '开启', on: true }, { t: '关闭', on: false },
@@ -598,7 +598,7 @@
       + '配置文件：<b>' + esc(s.config_path || '') + '</b><br>'
       + '开发者名单：<b>Bo</b>　·　版本：<b>' + esc(($('ver') || {}).textContent || '—') + '</b><br>'
       + '微信消息通道：OpenClaw 官方通道 —— 扫码绑定在「微信」面板里，'
-      + '通道由桌面「Agent Team」图标启动与管理。';
+      + '通道由桌面「AgentTeam」图标启动与管理。';
     secAbout.appendChild(about);
     root.appendChild(secAbout);
 

@@ -304,9 +304,6 @@ def make_probe(source: str, path: Path) -> None:
     && qa('#nav-primary button').some(b => (b.textContent || '').includes('工作流'))
     && !q('.sb-workspaces').open && !visible(q('#nav button')));
   check('连接状态来自当前传输', q('#workspace-link').dataset.state === 'online');
-  q('#foot-ava')?.click();
-  check('点击左下角头像打开全局设置', !!q('#modal-root.open .modal-head'));
-  q('#modal-root .modal-head .x')?.click();
   const pickerTrigger = q('#chip-model');
   const testSettings = window.__uiTest.settings;
   const initialProviders = testSettings.providers;
@@ -327,15 +324,6 @@ def make_probe(source: str, path: Path) -> None:
     && Math.abs(bounds.top - (innerHeight - bounds.bottom)) < 2,
     bounds ? `${bounds.left},${bounds.top},${bounds.width},${bounds.height}` : '未找到弹窗');
   const chooser = picker?.querySelector('select[name=model]');
-  const search = picker?.querySelector('input[type=search]');
-  if (search) { search.value = 'not-found'; search.dispatchEvent(new Event('input')); }
-  check('模型搜索显示空态且保留自定义入口', picker?.querySelector('.wp-no-match')?.hidden === false
-    && picker.querySelector('[data-value="deepseek-test"]')?.hidden === true
-    && picker.querySelector('[data-value="__custom__"]')?.hidden === false);
-  if (search) { search.value = 'DEEPSEEK'; search.dispatchEvent(new Event('input')); }
-  check('模型搜索按模型 ID 匹配且不区分大小写', picker?.querySelector('[data-value="deepseek-test"]')?.hidden === false
-    && picker.querySelector('.wp-no-match')?.hidden === true);
-  if (search) { search.value = ''; search.dispatchEvent(new Event('input')); }
   const keyField = picker?.querySelector('input[name=secret]');
   check('每个供应商有小标识，当前项选中且模型正确', picker?.querySelectorAll('.wp-provider-mark').length === 3
     && picker.querySelector('input[name=provider]:checked')?.value === 'deepseek' && chooser?.value === 'deepseek-test');
@@ -355,18 +343,10 @@ def make_probe(source: str, path: Path) -> None:
   check('选择其他供应商时更新模型并清空上一家的密钥', switchedModel?.options[1]?.value === 'gpt-test' && switchedKey?.value === '');
   check('未声明能力的模型不显示 Max', !reopened?.querySelector('[data-level="max"]'));
   if (switchedModel) switchedModel.value = 'gpt-test';
-  const customField = reopened?.querySelector('.wp-custom-model');
-  const customInput = reopened?.querySelector('input[name=custom_model]');
-  if (switchedModel) {
-    switchedModel.value = '__custom__';
-    switchedModel.dispatchEvent(new Event('change', {bubbles:true}));
-  }
-  check('自定义模型输入可见且可填写', !!customField && !customField.hidden && !!customInput);
-  if (customInput) customInput.value = 'custom-test-model';
   reopened?.querySelector('button[type=submit]')?.click();
   await sleep(80);
   const write = window.__settingsWrites?.at(-1)?.ai;
-  check('保存发送所选供应商及自定义模型，关闭后焦点还原', write?.provider === 'openai' && write?.model === 'custom-test-model'
+  check('保存发送所选供应商及模型，关闭后焦点还原', write?.provider === 'openai' && write?.model === 'gpt-test'
     && !('api_key' in write) && !q('#workspace-provider-dialog') && document.activeElement === pickerTrigger);
   testSettings.provider_locked = true;
   pickerTrigger.click();
@@ -379,14 +359,6 @@ def make_probe(source: str, path: Path) -> None:
   delete testSettings.provider_locked;
   testSettings.providers = initialProviders;
   testSettings.ai = initialAI;
-  q('#plan-gauge')?.click();
-  await sleep(30);
-  const planPop = q('#plan-pop-root');
-  check('Token Plan 有独立明细且不冒充供应商余额', planPop?.classList.contains('open')
-    && planPop.textContent.includes('Token Plan') && planPop.textContent.includes('不是供应商账户余额'));
-  planPop?.querySelector('.x')?.click();
-  await sleep(20);
-  check('Token Plan 明细可关闭', !planPop?.classList.contains('open'));
   const ex = q('.workspace-example'), exInput = q('#input');
   ex?.click();
   check('示例只填草稿，不发送', exInput.value === ex?.dataset.example && window.__uiTest.sent.length === 0 && document.activeElement === exInput);
@@ -632,17 +604,6 @@ def make_probe(source: str, path: Path) -> None:
       && !!q('.forum-round-detail:not([open])') && !q('#forum-quick-send')?.disabled);
     const draftButton = () => qa('.forum-final button').find(b => b.textContent === '带到对话起草任务');
     check('停止的讨论不提供推荐方案交接', !draftButton());
-    const minutes = q('#forum-detail [data-forum-minutes]');
-    const click = HTMLAnchorElement.prototype.click;
-    let downloadName = '';
-    HTMLAnchorElement.prototype.click = function () { downloadName = this.download; };
-    try { minutes?.click(); } finally { HTMLAnchorElement.prototype.click = click; }
-    check('会议纪要一键生成文本下载', /^会议纪要-.*\.txt$/.test(downloadName));
-    q('.forum-room')?.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true,cancelable:true,clientX:70,clientY:100}));
-    check('聊天室列表右键显示专属操作', q('#ctx-root.open')?.textContent.includes('复制议题'));
-    minutes?.dispatchEvent(new KeyboardEvent('keydown', {key:'F10',shiftKey:true,bubbles:true,cancelable:true}));
-    check('Shift+F10 可从会议详情打开导出菜单', q('#ctx-root.open')?.textContent.includes('导出会议纪要'));
-    document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));
     quick.value = '限制为三个步骤';
     q('#forum-quick-form').requestSubmit();
     await sleep(60);

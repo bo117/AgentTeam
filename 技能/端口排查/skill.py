@@ -19,7 +19,7 @@ def _pad(s: str, w: int) -> str:
 
 
 _PORT_NAME = {80: "HTTP", 443: "HTTPS", 3000: "前端开发", 5173: "Vite",
-              8080: "常见 Web", 8848: "Agent Team", 18789: "消息通道",
+              8080: "常见 Web", 8848: "AgentTeam", 18789: "消息通道",
               3306: "MySQL", 5432: "PostgreSQL", 6379: "Redis",
               27017: "MongoDB", 5672: "RabbitMQ", 9229: "Chrome 调试"}
 

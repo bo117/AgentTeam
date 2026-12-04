@@ -27,12 +27,12 @@ APP_NAME = "Agent Team"
 MIN_FREE_BYTES = 5 * 1024 ** 3
 CONTACT_EMAIL = "https://github.com/bo117/AgentTeam/issues"
 
-USER_AGREEMENT = f"""Agent Team 用户协议
+USER_AGREEMENT = f"""AgentTeam 用户协议
 
 更新日期：2026-11-27
 
 1. 协议范围
-本协议适用于 Agent Team Windows 桌面软件及其安装、更新和卸载。安装或使用本软件即表示你已阅读并同意本协议。
+本协议适用于 AgentTeam Windows 桌面软件及其安装、更新和卸载。安装或使用本软件即表示你已阅读并同意本协议。
 
 2. 使用许可
 我们授予你非独占、不可转让的使用许可，仅用于你自身或你所授权主体的日常办公、研发和自动化任务。
@@ -53,7 +53,7 @@ USER_AGREEMENT = f"""Agent Team 用户协议
 意见反馈或合作：{CONTACT_EMAIL}
 """
 
-PRIVACY_POLICY = f"""Agent Team 隐私政策
+PRIVACY_POLICY = f"""AgentTeam 隐私政策
 
 更新日期：2026-11-27
 
@@ -157,13 +157,43 @@ def create_shortcut(path: Path, target: Path, working_dir: Path) -> None:
         "$ErrorActionPreference='Stop'; $s=New-Object -ComObject WScript.Shell; "
         "$l=$s.CreateShortcut($env:AT_LINK_PATH); $l.TargetPath=$env:AT_LINK_TARGET; "
         "$l.WorkingDirectory=$env:AT_LINK_DIR; $l.IconLocation=$env:AT_LINK_TARGET+',0'; "
-        "$l.Description='Agent Team'; $l.Save()"], env=env, check=True,
+        "$l.Description='AgentTeam'; $l.Save()"], env=env, check=True,
         capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
+def programs_dir() -> Path:
+    return Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+
+
 def shortcut_paths(install_dir: Path) -> tuple[Path, Path]:
-    start_menu = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Agent Team" / "Agent Team.lnk"
+    """新版安装写的快捷方式：桌面和开始菜单都用 `AgentTeam.lnk`。"""
+    start_menu = programs_dir() / "AgentTeam" / "AgentTeam.lnk"
+    return desktop_dir() / "AgentTeam.lnk", start_menu
+
+
+def legacy_shortcut_paths(install_dir: Path) -> tuple[Path, Path]:
+    """旧版本写下的快捷方式（名字带空格）。
+
+    升级和卸载都要认得出来，否则用户桌面上会并排两个图标，
+    或者卸载后旧图标点开指向已删除的目录。
+    """
+    start_menu = programs_dir() / "Agent Team" / "Agent Team.lnk"
     return desktop_dir() / "Agent Team.lnk", start_menu
+
+
+def remove_shortcut(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def remove_empty_dir(path: Path) -> None:
+    """只删空目录：里面还有别的东西就不动。"""
+    try:
+        path.rmdir()
+    except OSError:
+        pass
 
 
 def register_uninstaller(install_dir: Path, uninstaller: Path) -> None:
@@ -173,7 +203,7 @@ def register_uninstaller(install_dir: Path, uninstaller: Path) -> None:
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
         winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, APP_NAME)
         winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, f"{VERSION}-r{INSTALLER_REVISION}")
-        winreg.SetValueEx(key, "Publisher", 0, winreg.REG_SZ, "Agent Team 学生开发团队")
+        winreg.SetValueEx(key, "Publisher", 0, winreg.REG_SZ, "AgentTeam 学生开发团队")
         winreg.SetValueEx(key, "InstallLocation", 0, winreg.REG_SZ, str(install_dir))
         winreg.SetValueEx(key, "DisplayIcon", 0, winreg.REG_SZ, str(install_dir / "AgentTeam.exe"))
         winreg.SetValueEx(key, "UninstallString", 0, winreg.REG_SZ, f'"{uninstaller}" --uninstall')
@@ -315,7 +345,7 @@ def install(install_dir: Path, *, test: bool = False, desktop_shortcut: bool = T
     if not (source / "AgentTeam.exe").is_file():
         raise RuntimeError("安装包内容不完整，未找到 AgentTeam.exe")
     if app_is_running():
-        raise RuntimeError("Agent Team 正在运行，请先关闭程序再安装。")
+        raise RuntimeError("AgentTeam 正在运行，请先关闭程序再安装。")
     valid, detail = validate_install_dir(install_dir)
     if not valid:
         raise RuntimeError(detail)
@@ -362,15 +392,19 @@ def install(install_dir: Path, *, test: bool = False, desktop_shortcut: bool = T
 
         try:
             if app_is_running():
-                raise RuntimeError("Agent Team 正在运行，请先关闭程序再安装。")
+                raise RuntimeError("AgentTeam 正在运行，请先关闭程序再安装。")
             for item in stage.iterdir():
                 install_entry(item, install_dir / item.name)
             if not test:
                 desktop, start_menu = shortcut_paths(install_dir)
+                legacy_desktop, legacy_start_menu = legacy_shortcut_paths(install_dir)
                 if desktop_shortcut:
                     create_shortcut(desktop, install_dir / "AgentTeam.exe", install_dir)
+                    remove_shortcut(legacy_desktop)
                 if start_menu_shortcut:
                     create_shortcut(start_menu, install_dir / "AgentTeam.exe", install_dir)
+                    remove_shortcut(legacy_start_menu)
+                    remove_empty_dir(legacy_start_menu.parent)
                 register_uninstaller(install_dir, uninstaller)
         except Exception:
             for destination, previous in reversed(replaced):
@@ -384,7 +418,7 @@ def install(install_dir: Path, *, test: bool = False, desktop_shortcut: bool = T
 
 def uninstall(install_dir: Path, *, test: bool = False) -> None:
     if app_is_running():
-        raise RuntimeError("Agent Team 正在运行，请先关闭程序再卸载。")
+        raise RuntimeError("AgentTeam 正在运行，请先关闭程序再卸载。")
     metadata_path = install_dir / "install.json"
     metadata = {}
     if metadata_path.exists():
@@ -394,7 +428,7 @@ def uninstall(install_dir: Path, *, test: bool = False) -> None:
             metadata = {}
     uninstaller = install_dir / "卸载 AgentTeam.exe"
     if not metadata_path.is_file() or metadata.get("name") != APP_NAME:
-        raise RuntimeError("找不到有效的 Agent Team 安装记录。")
+        raise RuntimeError("找不到有效的 AgentTeam 安装记录。")
     program_entries = ("_internal", "AgentTeam.exe", "AgentTeam-MCP.exe",
                        "素材", "桥接", "协议", "使用说明.md", "requirements.txt",
                        "version.json", "安装说明.txt", "首次使用.txt", "README.txt")
@@ -407,16 +441,15 @@ def uninstall(install_dir: Path, *, test: bool = False) -> None:
     (install_dir / "脚本" / "放桌面启动器.py").unlink(missing_ok=True)
     if not test:
         desktop, start_menu = shortcut_paths(install_dir)
+        legacy_desktop, legacy_start_menu = legacy_shortcut_paths(install_dir)
         if metadata.get("desktop_shortcut", True):
-            try:
-                desktop.unlink()
-            except FileNotFoundError:
-                pass
+            remove_shortcut(desktop)
+            remove_shortcut(legacy_desktop)
         if metadata.get("start_menu_shortcut", True):
-            try:
-                start_menu.unlink()
-            except FileNotFoundError:
-                pass
+            remove_shortcut(start_menu)
+            remove_shortcut(legacy_start_menu)
+        for folder in (start_menu.parent, legacy_start_menu.parent):
+            remove_empty_dir(folder)
         deadline = time.monotonic() + 12
         while True:
             try:
@@ -554,7 +587,7 @@ def run_gui(args) -> int:
     options = section("3. 快捷方式与选项")
     tk.Checkbutton(options, text="创建桌面快捷方式", variable=desktop_var, bg="#ffffff", fg="#263445", anchor="w").pack(anchor="w", padx=16)
     tk.Checkbutton(options, text="创建开始菜单快捷方式", variable=start_menu_var, bg="#ffffff", fg="#263445", anchor="w").pack(anchor="w", padx=16)
-    tk.Checkbutton(options, text="安装完成后启动 Agent Team", variable=launch_var, bg="#ffffff", fg="#263445", anchor="w").pack(anchor="w", padx=16, pady=(0, 12))
+    tk.Checkbutton(options, text="安装完成后启动 AgentTeam", variable=launch_var, bg="#ffffff", fg="#263445", anchor="w").pack(anchor="w", padx=16, pady=(0, 12))
 
     summary = section("4. 安装摘要")
     summary_label = tk.Label(summary, text="", justify="left", font=("Microsoft YaHei UI", 10), bg="#ffffff", fg="#526273")
@@ -632,13 +665,13 @@ def run_gui(args) -> int:
         done_card = tk.Frame(root, bg="#ffffff", highlightbackground="#dfe5eb", highlightthickness=1)
         done_card.pack(fill="both", expand=True, padx=28, pady=28)
         tk.Label(done_card, text="✓", font=("Microsoft YaHei UI", 30, "bold"), bg="#ffffff", fg="#4b5563").pack(pady=(36, 8))
-        tk.Label(done_card, text="Agent Team 安装完成", font=("Microsoft YaHei UI", 18, "bold"), bg="#ffffff", fg="#263445").pack()
+        tk.Label(done_card, text="AgentTeam 安装完成", font=("Microsoft YaHei UI", 18, "bold"), bg="#ffffff", fg="#263445").pack()
         tk.Label(done_card, text=str(metadata["install_dir"]), font=("Microsoft YaHei UI", 10), bg="#ffffff", fg="#6b7785").pack(pady=8)
         tk.Label(done_card, text="协议文件已保存在安装目录的“协议”文件夹。", font=("Microsoft YaHei UI", 10), bg="#ffffff", fg="#6b7785").pack()
         row = tk.Frame(done_card, bg="#ffffff")
         row.pack(pady=28)
         if launch_var.get() and not args.test:
-            tk.Button(row, text="启动 Agent Team", width=16, bg="#4b5563", fg="#ffffff", relief="flat", command=lambda: (launch(Path(metadata["install_dir"])), root.destroy())).pack(side="left", padx=6)
+            tk.Button(row, text="启动 AgentTeam", width=16, bg="#4b5563", fg="#ffffff", relief="flat", command=lambda: (launch(Path(metadata["install_dir"])), root.destroy())).pack(side="left", padx=6)
         tk.Button(row, text="完成", width=12, command=root.destroy, relief="flat").pack(side="left", padx=6)
         if launch_var.get() and not args.test:
             root.after(900, lambda: (launch(Path(metadata["install_dir"])), root.destroy()))
@@ -685,12 +718,12 @@ def run_uninstall_gui(args) -> int:
     root.withdraw()
     try:
         confirmed = messagebox.askyesno(
-            "卸载 Agent Team", "是否卸载 Agent Team？\n\n你的会话、任务和配置会保留。",
+            "卸载 AgentTeam", "是否卸载 AgentTeam？\n\n你的会话、任务和配置会保留。",
             parent=root,
         )
         if confirmed:
             uninstall(target, test=args.test)
-            messagebox.showinfo("卸载 Agent Team", "卸载已完成。你的数据已保留。", parent=root)
+            messagebox.showinfo("卸载 AgentTeam", "卸载已完成。你的数据已保留。", parent=root)
         return 0
     except Exception as exc:
         messagebox.showerror("卸载失败", str(exc), parent=root)
@@ -706,14 +739,14 @@ def run_update(args) -> int:
         target = Path(args.install_dir)
         metadata = json.loads((target / "install.json").read_text(encoding="utf-8"))
         if metadata.get("name") != APP_NAME or not (target / "AgentTeam.exe").is_file():
-            raise RuntimeError("找不到需要更新的 Agent Team 安装。")
+            raise RuntimeError("找不到需要更新的 AgentTeam 安装。")
         deadline = time.monotonic() + 45
         while app_is_running() and time.monotonic() < deadline:
             time.sleep(0.5)
         updated = install(target, desktop_shortcut=metadata.get("desktop_shortcut", True),
                           start_menu_shortcut=metadata.get("start_menu_shortcut", True))
         if updated["runtime"]["restart_required"]:
-            messagebox.showinfo("Agent Team 更新", "更新已安装。重启 Windows 后可继续工作。", parent=root)
+            messagebox.showinfo("AgentTeam 更新", "更新已安装。重启 Windows 后可继续工作。", parent=root)
         else:
             launch(target)
         return 0

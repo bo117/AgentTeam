@@ -317,7 +317,7 @@
     // 规矩：**一屏只给一件当前该做的事**。建档没完成，就别出现欢迎语。
     if (need) {
       log.innerHTML = '<details class="ob-fold" open>'
-        + '<summary>先认识一下 · 让Agent Team更懂你（点开可收起）</summary>'
+        + '<summary>先认识一下 · 让AgentTeam更懂你（点开可收起）</summary>'
         + onboardCard() + '</details>';
       wireOnboard();      // >> 必须接上线：空卡比没有卡更糟 <<
       return;

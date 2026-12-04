@@ -371,7 +371,7 @@ def start_device(key: str) -> tuple[bool, dict]:
         "interval": interval,
         "note": (f"打开 {data.get('verification_uri') or ''}，"
                  f"输入 {data.get('user_code') or ''}，点同意。"
-                 "这个页面是对方的，密码不经过Agent Team。"),
+                 "这个页面是对方的，密码不经过AgentTeam。"),
     }
 
 

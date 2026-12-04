@@ -201,7 +201,7 @@ async def run() -> int:
 
     agent = Agent()
 
-    # 端口避让：8848 常被「用户正在运行的Agent Team」占着，而自检需要自己的
+    # 端口避让：8848 常被「用户正在运行的AgentTeam」占着，而自检需要自己的
     # 服务实例。与其抢端口失败崩一路 —— 2026-10-11 踩过：uvicorn 抢端口
     # 失败后 SystemExit(3)，错误信息还被退出阶段的日志异常盖住，极难排查 ——
     # 不如探测一下，被占就自动换一个空闲端口，自检不再要求「先关掉程序」。
@@ -216,7 +216,7 @@ async def run() -> int:
         new_port = int(probe.getsockname()[1])
         probe.close()
         agent.cfg.web.port = new_port
-        print(f"  端口 {port} 被占用（多半是你正在运行的Agent Team），"
+        print(f"  端口 {port} 被占用（多半是你正在运行的AgentTeam），"
               f"自检改用 {new_port} —— 不影响那个正在运行的实例。")
 
     start_task = asyncio.create_task(agent.start())

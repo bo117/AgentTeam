@@ -125,7 +125,7 @@ def looks_like_code(text: str) -> bool:
         return True
 
     # ---- 纯文件系统操作：不是代码任务 <<
-    # 实测：「在我电脑桌面上新建一个文件夹，叫Agent Team测试」
+    # 实测：「在我电脑桌面上新建一个文件夹，叫AgentTeam测试」
     #   → _CODE_HINTS 里有裸词「文件」，而「文件夹」包含它
     #   → 判成 coding(0.85) → 进代码工具链 → 用户看到它去开 MCP / 扫工作区，
     #     而他想干的事只是建个目录。

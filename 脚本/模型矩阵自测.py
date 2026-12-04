@@ -93,7 +93,7 @@ def main() -> int:
           f"实际 {legacy.supports_system_role}")
 
     msgs = [
-        {"role": "system", "content": "你是Agent Team。不用 emoji。"},
+        {"role": "system", "content": "你是AgentTeam。不用 emoji。"},
         {"role": "user", "content": "帮我查一下库存"},
     ]
     folded = normalize_messages(msgs, legacy)
@@ -102,9 +102,9 @@ def main() -> int:
           str([m.get("role") for m in folded]))
     check("折叠后仍只有一条 user", len(folded) == 1, f"{len(folded)} 条")
     body = str(folded[0].get("content") or "")
-    check("人格内容没丢", "你是Agent Team" in body, body[:80])
+    check("人格内容没丢", "你是AgentTeam" in body, body[:80])
     check("原用户消息没丢", "帮我查一下库存" in body, body[:80])
-    check("折叠顺序是人格在前", body.index("你是Agent Team") < body.index("库存"), body[:80])
+    check("折叠顺序是人格在前", body.index("你是AgentTeam") < body.index("库存"), body[:80])
 
     # 支持 system 的模型不许乱折叠
     ds = profile_for("deepseek-chat")
@@ -112,7 +112,7 @@ def main() -> int:
     check("支持 system 时保持两条",
           len(kept) == 2 and kept[0]["role"] == "system",
           str([m.get("role") for m in kept]))
-    check("system 内容原样", kept[0]["content"] == "你是Agent Team。不用 emoji。")
+    check("system 内容原样", kept[0]["content"] == "你是AgentTeam。不用 emoji。")
 
     # 没有 system 时不许凭空造
     plain = normalize_messages([{"role": "user", "content": "hi"}], legacy)

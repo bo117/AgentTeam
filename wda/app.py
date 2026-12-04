@@ -52,7 +52,7 @@ log = get_logger("app")
 #: 没必要对每条消息都跑一遍正则。
 _TAG_OPEN = "<ask>"
 
-HELP_TEXT = """Agent Team
+HELP_TEXT = """AgentTeam
 
 直接说话就行，不用记命令格式。
 
@@ -1413,6 +1413,14 @@ class Agent:
                         self.gate.clear_session(msg.session_key)
                         await self._reply(msg, "确认无效：待执行操作已变化、过期或员工身份不匹配，请重新发起。")
                         return
+                    if pending.action == "overseas.publish":
+                        from .overseas.pipeline import execute_pending
+
+                        reply = execute_pending(pending.params, employee_id=employee_id)
+                        self.gate.clear_session(msg.session_key)
+                        await self._reply(msg, reply)
+                        st.add_assistant(reply)
+                        return
                     # 系统模式直接由 resume 执行，不走 coding 的一次性授权消费；
                     # 清掉 pending 和 approved，避免确认状态残留到下一次动作。
                     self.gate.clear_session(msg.session_key)
@@ -1469,6 +1477,17 @@ class Agent:
         elif self.gate.resolve(text) == "confirm":
             await self._reply(msg, "没有有效的待确认操作（可能已过期或已执行），请重新发起。")
             return
+
+        if text:
+            from .overseas.pipeline import maybe_handle_text
+
+            overseas_reply = maybe_handle_text(
+                text, msg.session_key, self.gate, employee_id=employee_id,
+            )
+            if overseas_reply is not None:
+                await self._reply(msg, overseas_reply)
+                st.add_assistant(overseas_reply)
+                return
 
         # ---------------- 1. 附件预处理
         if msg.attachments:
@@ -1915,6 +1934,14 @@ class Agent:
                 "ok": ev.get("ok"),
                 "ms": ev.get("ms", 0),
                 "summary": ev.get("summary", ""),
+                # 执行详情面板要按员工/板块归组；这几个字段以前被白名单丢了，
+                # 于是刷新后只剩「做了什么」，不知道「谁做的」。
+                "detail": str(ev.get("detail") or "")[:400],
+                "status": ev.get("status", ""),
+                "employee_id": ev.get("employee_id", ""),
+                "task_id": ev.get("task_id", ""),
+                "board": ev.get("board", ""),
+                "round": ev.get("round", 0),
             })
             if sink is not None:
                 await sink(msg.session_key, {**ev, "reply_to": msg.id, "sender": msg.sender})
@@ -2442,6 +2469,9 @@ class Agent:
             execution = receipt.snapshot()
         else:
             execution = None
+        # 前端带来的 session_id 找不到时服务端会另开一个会话，
+        # 把真实 ID 告诉前端，它才能把后续消息发到同一个会话里。
+        session_id = str(getattr(st, "session_id", "") or "")
         try:
             from .context import measure, window_for
 
@@ -2454,6 +2484,7 @@ class Agent:
             return {
                 "model": ai.endpoint.model,
                 "provider": ai.endpoint.provider_label,
+                "session_id": session_id,
                 "latency_ms": int(latency * 1000),
                 "session_tokens": int(ai.usage_total.get("total", 0)),
                 "ctx_used": usage.used,
@@ -2465,7 +2496,7 @@ class Agent:
             }
         except Exception as exc:  # noqa: BLE001
             log.debug("元信息构造失败：%s", exc)
-            return {}
+            return {"session_id": session_id} if session_id else {}
 
     async def _mcp_seed_manifest(self) -> None:
         """后台把「还没有离线清单」的 MCP server 列一次工具，结果落盘。
@@ -2701,7 +2732,12 @@ class Agent:
             from .skills import get_skills
 
             store = get_skills()
-            hits = [s for s in store.match(text) if s.has_code and not s.issues]
+            # 内置代码技能不因审计 issues 被拦：代码随项目发货，
+            # 审计是给「装陌生技能之前」看的，不是拿来禁运自家技能。
+            hits = [
+                s for s in store.match(text)
+                if s.has_code and (s.builtin or not s.issues)
+            ]
         except Exception as exc:  # noqa: BLE001
             log.warning("技能匹配失败：%s", exc)
             return None
@@ -2872,6 +2908,29 @@ class Agent:
         # 文件大小闸门
         files = self._filter_files(result.files)
 
+        # 事件流补记工具步骤：聊天模式在 _handle_chat 里自己写，
+        # 其他模式（系统/办公/代码）以前一条都不写 —— 执行详情翻历史就只剩聊天记录。
+        if result.steps:
+            try:
+                from .config import DATA_DIR
+                from .eventstream import EventStream, KIND_TOOL_CALL, KIND_TOOL_RESULT
+
+                stream = EventStream(DATA_DIR / "事件流", msg.session_key)
+                for step in result.steps:
+                    kind = str(step.get("kind") or "")
+                    if kind not in ("tool_start", "tool_end"):
+                        continue
+                    tool = str(step.get("name") or step.get("tool") or "")
+                    payload = {k: step.get(k) for k in ("id", "name", "ok", "ms", "status") if step.get(k) is not None}
+                    if kind == "tool_start":
+                        stream.append(KIND_TOOL_CALL, str(step.get("text") or ""),
+                                      source=f"tool:{tool}" if tool else "tool", data=payload)
+                    else:
+                        stream.append(KIND_TOOL_RESULT, str(step.get("text") or ""),
+                                      source=f"tool:{tool}" if tool else "tool", data=payload)
+            except Exception as exc:  # noqa: BLE001
+                log.debug("事件流补记失败（忽略）：%s", exc)
+
         meta = self._meta(msg.sender, st)
         # 思考过程 + 本次调用的速度数据：随回复带给前端
         # （折叠块 / 底部小字 —— 「每一秒都在干活」的可视化证据）
@@ -2902,9 +2961,38 @@ class Agent:
                         "confirmation_id": confirmation_id,
                         "operation_id": pending.operation_id,
                         "action": pending.action,
+                        "description": getattr(pending, "description", ""),
+                        "command": str(
+                            pending.params.get("command")
+                            or pending.params.get("path")
+                            or ""
+                        ),
                         "reply_to": msg.id,
                         "expires_at": pending.created_at + pending.ttl,
                     }
+
+        # 普通（非代码）模式的待确认动作也带上结构化信息 ——
+        # 前端据此渲染成审批卡（执行/取消/解释），不再只给一段纯文本。
+        if msg.channel == "local" and "pending_confirmation" not in meta:
+            try:
+                pending_sys = self.gate.peek_pending(msg.session_key)
+            except Exception as exc:  # noqa: BLE001
+                pending_sys = None
+                log.debug("读取待确认动作失败：%s", exc)
+            if pending_sys is not None and pending_sys.mode != "coding":
+                meta["pending_confirmation"] = {
+                    "action": pending_sys.action,
+                    "description": getattr(pending_sys, "description", ""),
+                    "command": str(
+                        pending_sys.params.get("command")
+                        or pending_sys.params.get("path")
+                        or pending_sys.params.get("target")
+                        or ""
+                    ),
+                    "mode": pending_sys.mode,
+                    "reply_to": msg.id,
+                    "expires_at": pending_sys.created_at + pending_sys.ttl,
+                }
 
         if ask_dicts:
             # 发列表，前端按数组渲染多张卡片；同时保留单数供老前端。

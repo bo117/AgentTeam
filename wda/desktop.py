@@ -77,7 +77,7 @@ def _window_mark_api():
 
 
 def focus_existing_window() -> bool:
-    """把已经打开的「Agent Team」窗口带到前台。找不到返回 False。
+    """把已经打开的「AgentTeam」窗口带到前台。找不到返回 False。
 
     用途：用户再次双击桌面图标时，不要再开一个窗口 —— 切回已有界面。
     """
@@ -95,7 +95,7 @@ def focus_existing_window() -> bool:
             title = win32gui.GetWindowText(hwnd) or ""
             # 隐藏到托盘的窗口只能按原生窗口标记找，不能匹配浏览器标题。
             if user32.GetPropW(hwnd, _WINDOW_MARK) or (
-                win32gui.IsWindowVisible(hwnd) and title == "Agent Team"
+                win32gui.IsWindowVisible(hwnd) and title == "AgentTeam"
             ):
                 hits.append(hwnd)
         except Exception:  # noqa: BLE001
@@ -170,8 +170,8 @@ def attach_tray(window) -> None:
 
             tray = NotifyIcon()
             menu = ContextMenuStrip()
-            open_item = ToolStripMenuItem("打开 Agent Team")
-            exit_item = ToolStripMenuItem("退出 Agent Team")
+            open_item = ToolStripMenuItem("打开 AgentTeam")
+            exit_item = ToolStripMenuItem("退出 AgentTeam")
             open_item.Click += show
             exit_item.Click += exit_app
             menu.Items.Add(open_item)
@@ -183,7 +183,7 @@ def attach_tray(window) -> None:
             else:
                 icon = SystemIcons.Application
             tray.Icon = icon
-            tray.Text = "Agent Team"
+            tray.Text = "AgentTeam"
             tray.ContextMenuStrip = menu
 
             def on_click(_sender, event) -> None:
@@ -195,6 +195,7 @@ def attach_tray(window) -> None:
             form.FormClosed += dispose
             tray.Visible = True
             registered = True
+            log.info("系统托盘已注册（图标 %s）", "自带" if ICON.is_file() else "系统默认")
             try:
                 user32 = _window_mark_api()
                 hwnd = form.Handle.ToInt64()
@@ -403,7 +404,7 @@ def pick_gui() -> str:
     return ""
 
 
-def run_window(url: str, *, title: str = "Agent Team",
+def run_window(url: str, *, title: str = "AgentTeam",
                size: tuple[int, int] = DEFAULT_SIZE) -> int:
     """开一个原生窗口指向控制台。**这个调用会阻塞到窗口关闭。**
 

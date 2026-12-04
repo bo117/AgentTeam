@@ -263,3 +263,36 @@ companion:
 # ---------------------------------------------------------------- 其他
 # 是否记录每条消息的处理耗时（用于验证「3 秒首响」指标）
 trace_latency: true
+
+# ---------------------------------------------------------------- 内容出海
+# 密钥只放环境变量，这里写变量名和接入点编号。
+overseas:
+  markets: [en, es, ja, ko, id, th, vi, pt, ar]
+  brand_bans: []
+  glossary_dir: 数据/内容出海/术语表
+  asset_dir: 数据/内容出海
+
+volcengine:
+  image_endpoint: ""
+  video_endpoint: ""
+  api_key_env: VOLCENGINE_ARK_API_KEY
+  video_timeout_sec: 900
+
+platforms:
+  youtube:
+    client_id_env: YOUTUBE_CLIENT_ID
+    client_secret_env: YOUTUBE_CLIENT_SECRET
+    token_env: YOUTUBE_REFRESH_TOKEN
+  tiktok:
+    client_id_env: TIKTOK_CLIENT_KEY
+    client_secret_env: TIKTOK_CLIENT_SECRET
+    token_env: TIKTOK_ACCESS_TOKEN
+  instagram:
+    client_id_env: INSTAGRAM_APP_ID
+    client_secret_env: INSTAGRAM_APP_SECRET
+    token_env: INSTAGRAM_ACCESS_TOKEN
+  x:
+    client_id_env: X_CLIENT_ID
+    client_secret_env: X_CLIENT_SECRET
+    token_env: X_ACCESS_TOKEN
+    text_limit: 280

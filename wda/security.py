@@ -80,6 +80,8 @@ ACTION_RISK_TAGS: dict[str, str] = {
     "gui.focus": "desktop_focus",
     "gui.windows": "desktop_windows",
     "gui.controls": "desktop_windows",
+    # 内容出海发布会把成片送到外部平台，发出去就不能靠本机撤销。
+    "overseas.publish": "publish_overseas",
 }
 
 #: 需要确认的动作名（代码侧兜底，不依赖用户配置是否写对）
@@ -130,10 +132,28 @@ ACTION_RISK_TAGS: dict[str, str] = {
 #: 对可恢复的反复确认是骚扰，对不可逆的不确认才是漏洞。
 ALWAYS_CONFIRM: frozenset[str] = frozenset({
     "overwrite_file", "patch_files", "fs.patch",
+    "publish_overseas",
 })
 
 #: 低于此格数的写入不算「批量」，不触发确认（改一个单元格不该弹确认）
 BULK_WRITE_THRESHOLD = 50
+
+
+def closable_actions() -> set[str]:
+    """「可关闭」那一档的全部动作名（受权限档位控制的那批）。"""
+    return {str(v) for v in ACTION_RISK_TAGS.values()} - set(ALWAYS_CONFIRM)
+
+
+def effective_mode(cfg: Any) -> str:
+    """解析三档权限：strict / smart / full。
+
+    显式配置了 mode 就用它；没配（旧配置）按 confirm_actions 推断——
+    空清单 = full（最高权限），非空 = smart。旧行为原样保留。
+    """
+    raw = str(getattr(cfg, "mode", "") or "").strip().lower()
+    if raw in ("strict", "smart", "full"):
+        return raw
+    return "full" if not list(getattr(cfg, "confirm_actions", None) or []) else "smart"
 
 
 #: 档案里写的「禁止：xxx」——中文关键词到实际命令特征的映射。
@@ -319,7 +339,13 @@ class SecurityGate:
         self.cfg = get_config().security
         self._denylist = [re.compile(p, re.IGNORECASE) for p in self.cfg.command_denylist]
         self._readonly = [re.compile(p, re.IGNORECASE) for p in getattr(self.cfg, "readonly_commands", [])]
-        self._confirm_set = set(self.cfg.confirm_actions) | set(ALWAYS_CONFIRM)
+        self.mode = effective_mode(self.cfg)
+        if self.mode == "full":
+            self._confirm_set = set(ALWAYS_CONFIRM)
+        elif self.mode == "strict":
+            self._confirm_set = closable_actions() | set(ALWAYS_CONFIRM)
+        else:
+            self._confirm_set = set(self.cfg.confirm_actions) | set(ALWAYS_CONFIRM)
         self._pending: dict[str, PendingAction] = {}
         self._approved: dict[str, PendingAction] = {}
         # 安全闸门会同时被事件循环和后台线程调用；每个会话只能有一条
@@ -339,6 +365,12 @@ class SecurityGate:
           3. 其余 -> SAFE
         """
         params = params or {}
+
+        # >> 严格档：所有命令一律先问 <<
+        # 放在最前，把「只读命令免确认」一并盖掉 —— 这就是 strict 的定义。
+        # 黑名单在 screen_command（更早、更硬）拦，不受这里影响。
+        if self.mode == "strict" and action in ("cmd.run", "run_command"):
+            return Risk.HIGH
 
         # >> 新建文件不算高危，覆盖才算 <<
         # 2026-10-21：`fs.write` 一上线，连「建一个 test.txt 写 hello」
@@ -881,3 +913,13 @@ def get_gate() -> SecurityGate:
     if _gate is None:
         _gate = SecurityGate()
     return _gate
+
+
+def reset_gate() -> None:
+    """配置改了权限档后重建闸门，让新档位立刻生效。
+
+    重建会丢弃挂起中的待确认动作 —— 换权限时旧确认作废，
+    这是安全的方向（避免「切到完全访问后，之前挂的高危动作被顺手确认」）。
+    """
+    global _gate
+    _gate = None

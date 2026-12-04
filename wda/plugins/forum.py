@@ -79,6 +79,18 @@ _NEUTRAL_CAST = [
     ("用户侧", "只替最终用户说话：他能不能懂、要不要学、出错时他会遇到什么"),
 ]
 
+#: 统一视角预设：所有与会者共用同一副眼镜，只在具体判断上互相补充。
+#: 用户原话：「要么就是全部都站在产品经理或者是其他的角度，也可以自定义」。
+PERSPECTIVES: dict[str, str] = {
+    "产品经理": "你是产品经理：只从用户价值、需求优先级、取舍和体验一致性出发想问题，警惕伪需求。",
+    "工程师": "你是资深工程师：只从可行性、实现成本、依赖与技术债出发想问题，讨厌过度设计。",
+    "设计师": "你是设计师：只从可用性、信息层级、一致性和第一眼观感出发想问题。",
+    "用户": "你是目标用户：只从自己的真实场景和痛点说话，不替厂商考虑，听不懂就直接说。",
+    "投资人": "你是投资人：只从市场空间、增长、壁垒和风险回报出发想问题，追问钱从哪来。",
+    "唱反调": "你是专门挑刺的角色：先找漏洞、反例和最坏情况，反对意见要给出替代方案。",
+    "中立顾问": "你是中立顾问：平衡各方利弊，指出哪些是没被验证的假设。",
+}
+
 
 # ------------------------------------------------------------------ 发言人
 
@@ -297,6 +309,7 @@ def list_rooms(limit: int = 20, running: tuple[str, ...] = (), *, owner: str | N
             "reason": data.get("reason", ""),
             "alive": alive,
             "stale": status == "running" and not alive,
+            "mode": data.get("mode", "debate"),
             "phase": last.get("phase", "") if status == "running" else "",
             "round_no": len(rounds),
             "max_rounds": data.get("max_rounds", DEFAULT_ROUNDS),
@@ -595,6 +608,220 @@ class ForumPlugin(Plugin):
         self._tasks[room["id"]] = task
         task.add_done_callback(lambda t, rid=room["id"]: self._task_done(rid, t))
         return True, "", room
+
+    # ------------------------------------------------------------ 聊天式讨论
+    #
+    # 用户原话：「他们应该是你发一条，我发一条，我在中间觉得不对劲了，
+    # 我就打断发一条，这样才叫讨论式」。所以另起一种房间：时间线 + 随时插话。
+    # 老的「多轮投票」房间保留（模型工具仍走那条路），界面按 mode 区分。
+
+    async def create_chat(self, *, topic: str, perspective: str = "",
+                          participants: Any = None, count: Any = 4,
+                          background: str = "", context: dict[str, Any] | None = None
+                          ) -> tuple[bool, str, dict[str, Any]]:
+        import uuid
+
+        ctx = dict(context or {})
+        topic = str(topic or "").strip()
+        if len(topic) < 2:
+            return False, "议题太短了，写一句话说明聊什么。", {}
+        speakers: list[Speaker] = []
+        custom = participants if isinstance(participants, list) else []
+        if custom:
+            for i, item in enumerate(custom[:MAX_SPEAKERS]):
+                spec = item if isinstance(item, dict) else {"name": str(item)}
+                name = str(spec.get("name") or spec.get("label") or "").strip() or f"成员{chr(65 + i)}"
+                angle = str(spec.get("angle") or spec.get("persona") or "").strip()
+                persona = PERSPECTIVES.get(angle, angle)
+                sp = Speaker(label=name, persona=persona,
+                             employee_id=str(spec.get("employee_id") or ""),
+                             source="自定义")
+                setattr(sp, "_angle", angle or "自定义")
+                speakers.append(sp)
+        else:
+            angle = str(perspective or "产品经理").strip()
+            persona = PERSPECTIVES.get(angle, angle)
+            try:
+                n = max(2, min(int(count or 4), MAX_SPEAKERS))
+            except (TypeError, ValueError):
+                n = 4
+            suffix = "甲乙丙丁戊己庚辛"
+            for i in range(n):
+                sp = Speaker(label=f"{angle}·{suffix[i]}", persona=persona, source="统一视角")
+                setattr(sp, "_angle", angle)
+                speakers.append(sp)
+        if len(speakers) < 2:
+            return False, "至少要有 2 位与会者。", {}
+        _numbered(speakers)
+        room: dict[str, Any] = {
+            "id": "f-" + uuid.uuid4().hex[:6],
+            "mode": "chat",
+            "topic": topic,
+            "background": str(background or "").strip()[:12000],
+            "constraints": "",
+            "done_when": "",
+            "max_rounds": 0,
+            "speakers": [
+                {**sp.to_dict(), "angle": str(getattr(sp, "_angle", ""))}
+                for sp in speakers
+            ],
+            "timeline": [{
+                "at": time.time(), "role": "host", "label": "主持人",
+                "text": f"我们开始：{topic}。每人先简短说说自己的看法；之后随时可以插话。",
+            }],
+            "answered": {},
+            "rounds": [], "notes": [], "warnings": [],
+            "tally": {}, "verdict": {},
+            "status": "running", "reason": "",
+            "created_at": time.time(), "updated_at": time.time(),
+            "owner": _forum_owner(ctx),
+            "parent": {
+                "employee_id": str(ctx.get("employee_id") or ""),
+                "session_key": str(ctx.get("session_key") or ""),
+                "channel": str(ctx.get("channel") or "local"),
+                "operation_id": str(ctx.get("operation_id") or ""),
+            },
+        }
+        _save_room(room)
+        return True, "", room
+
+    async def start_chat_background(self, **kwargs: Any) -> tuple[bool, str, dict[str, Any]]:
+        ok, err, room = await self.create_chat(**kwargs)
+        if not ok:
+            return False, err, {}
+        self._spawn_chat(room)
+        return True, "", room
+
+    def _spawn_chat(self, room: dict[str, Any]) -> None:
+        rid = room["id"]
+        task = asyncio.create_task(self._chat_loop(room))
+        self._tasks[rid] = task
+        task.add_done_callback(lambda t, r=rid: self._task_done(r, t))
+
+    async def chat_say(self, room_id: str, text: str, *,
+                       context: dict[str, Any] | None = None
+                       ) -> tuple[bool, str, dict[str, Any]]:
+        """用户随时插话：记进时间线，并保证回应循环在跑。"""
+        room = _load_room(str(room_id or ""))
+        if not room or not _can_read(room, _forum_owner(dict(context or {}))):
+            return False, "找不到这个房间。", {}
+        if str(room.get("mode") or "") != "chat":
+            return False, "这不是聊天式讨论。", {}
+        text = str(text or "").strip()
+        if not text:
+            return False, "说点什么再发。", {}
+        if len(text) > 4000:
+            return False, "一条最多 4000 字。", {}
+        room.setdefault("timeline", []).append({
+            "at": time.time(), "role": "human", "label": "我", "text": text,
+        })
+        room["status"] = "running"
+        _save_room(room)
+        if not self.is_running(room["id"]):
+            self._spawn_chat(room)
+        return True, "", room
+
+    def _chat_messages(self, room: dict[str, Any], sp: dict[str, Any]) -> list[dict[str, str]]:
+        persona = str(sp.get("persona") or "")
+        angle = str(sp.get("angle") or "")
+        system = (
+            f"你在一个多人聊天室里讨论：「{room.get('topic', '')}」。\n"
+            f"你的名字：{sp.get('label', '')}；你的视角：{angle or '按自己的判断'}。\n"
+            f"{persona}\n"
+            "规则：像群聊一样口语、简短（一般不超过 150 字）；优先回应最新一条「我」或「主持人」的话；"
+            "可以赞同、反驳、补充其他人；不要复读别人刚说过的句子；不要写标题、编号或客套开场。"
+        )
+        bg = str(room.get("background") or "")
+        if bg:
+            system += f"\n背景资料：{bg[:6000]}"
+        # >> 整段转录放在**一条 user 消息**里，不要逐条塞进历史 <<
+        # 逐条塞时会出现「system 消息夹在对话中间」，Sensetime 等端点会直接
+        # 回空内容 —— 表现就是「第一人说完，后面全哑火」。
+        lines: list[str] = []
+        for m in (room.get("timeline") or [])[-40:]:
+            role = str(m.get("role") or "")
+            who = "主持人" if role == "host" else ("我" if role == "human" else str(m.get("label") or "某人"))
+            body = str(m.get("text") or "")
+            if role == "system":
+                lines.append(f"（系统提示）{body}")
+            else:
+                lines.append(f"{who}：{body}")
+        transcript = "\n".join(lines)
+        label = str(sp.get("label") or "你")
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": (
+                f"最近讨论记录：\n{transcript}\n\n"
+                f"现在轮到你（{label}）发言：直接回应上面最新的内容。"
+                f"不要以「{label}：」或任何名字开头，也不要说「作为产品经理」这类自我介绍。"
+            )},
+        ]
+        return messages
+
+    async def _chat_loop(self, room: dict[str, Any]) -> None:
+        rid = room["id"]
+        self._running[rid] = True
+        try:
+            while True:
+                room = _load_room(rid) or room
+                if str(room.get("status") or "") == "cancelled":
+                    break
+                speakers = room.get("speakers") or []
+                answered = room.setdefault("answered", {})
+                pending: tuple[int, dict[str, Any]] | None = None
+                for idx, m in enumerate(room.get("timeline") or []):
+                    if str(m.get("role") or "") not in ("host", "human"):
+                        continue
+                    done = answered.setdefault(str(idx), [])
+                    for sp in speakers:
+                        if sp.get("key") not in done:
+                            pending = (idx, sp)
+                            break
+                    if pending:
+                        break
+                if pending is None:
+                    room["status"] = "idle"
+                    _save_room(room)
+                    break
+                idx, sp = pending
+                speaker = Speaker(key=str(sp.get("key") or ""), label=str(sp.get("label") or ""),
+                                  persona=str(sp.get("persona") or ""))
+                reply, failed = "", False
+                try:
+                    reply = await self._speak(speaker, self._chat_messages(room, sp), temperature=0.8)
+                    reply = str(reply or "").strip()
+                    # 模型爱以「名字：」开头，群聊气泡上方已经有名字了，去掉。
+                    reply = re.sub(r"^\s*" + re.escape(str(sp.get("label") or "")) + r"\s*[：:]\s*", "", reply)
+                    failed = not reply
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("聊天室 %s 的 %s 没答上来：%s", rid, sp.get("label"), exc)
+                    failed = True
+                # 从这里到保存之间不能有 await：用户插话可能刚落盘，别覆盖掉。
+                fresh = _load_room(rid) or room
+                if str(fresh.get("status") or "") == "cancelled":
+                    room = fresh
+                    break
+                timeline = fresh.setdefault("timeline", [])
+                if failed:
+                    timeline.append({"at": time.time(), "role": "system",
+                                     "text": f"{sp.get('label')} 这轮没说出话来（模型或网络问题），换个说法或稍后再试"})
+                else:
+                    timeline.append({"at": time.time(), "role": "speaker",
+                                     "key": sp.get("key"), "label": sp.get("label"),
+                                     "angle": sp.get("angle", ""), "text": reply[:4000]})
+                fresh.setdefault("answered", {}).setdefault(str(idx), []).append(sp.get("key"))
+                fresh["status"] = "running"
+                _save_room(fresh)
+                room = fresh
+                await asyncio.sleep(0)
+        finally:
+            self._running.pop(rid, None)
+            room2 = _load_room(rid)
+            if room2 and str(room2.get("status") or "") == "running":
+                room2["status"] = "idle"
+                _save_room(room2)
 
     def _task_done(self, room_id: str, task: Any) -> None:
         """后台任务收尾。异常必须留痕 —— 否则界面上只是一间永远 running 的房间。"""
@@ -1395,12 +1622,37 @@ def _left(until: float | None) -> float:
 # ------------------------------------------------------------------ 汇报
 
 
+def _chat_report(room: dict[str, Any], *, full: bool = False) -> str:
+    """聊天式讨论的纪要：按时间线原样带出来，不做「多数结论」合成。"""
+    timeline = room.get("timeline") or []
+    speakers = room.get("speakers") or []
+    lines = [f"聊天室 {room['id']}：{len(speakers)} 位与会者，议题「{room.get('topic', '')}」"]
+    status = str(room.get("status") or "")
+    if status == "running":
+        lines.append("状态：还在讨论")
+    elif status == "cancelled":
+        lines.append("状态：已停止")
+    for m in timeline:
+        who = "主持人" if m.get("role") == "host" else ("我" if m.get("role") == "human" else str(m.get("label") or ""))
+        text = str(m.get("text") or "")
+        if m.get("role") == "system":
+            lines.append(f"[系统] {text}")
+        else:
+            lines.append(f"{who}：{text}")
+        if not full and len("\n".join(lines)) > 4000:
+            lines.append("……（还有更多发言，见房间记录）")
+            break
+    return "\n".join(lines)
+
+
 def report(room: dict[str, Any], *, full: bool = False, note: str = "") -> str:
     """给主 Agent 看的结论文本。
 
     硬要求：**分歧原样带出来**，不许在这一段里抹平。
     所以反对票、作废票、没接上 Key 的发言人都在这里有独立一行。
     """
+    if str(room.get("mode") or "") == "chat":
+        return _chat_report(room, full=full)
     status = str(room.get("status") or "")
     tally = room.get("tally") or {}
     verdict = room.get("verdict") or {}

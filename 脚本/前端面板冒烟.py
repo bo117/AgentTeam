@@ -127,7 +127,7 @@ var __APPSET = %s;
 var __ONBOARD = {
   needed: true, started: false, done: false, index: 0, total: 2,
   step: { question: '你希望我怎么称呼你？', reason: '称呼会影响语气',
-          free_hint: '也可以直接打字', options: ['Agent Team', '助手'] }
+          free_hint: '也可以直接打字', options: ['AgentTeam', '助手'] }
 };
 __STATE.onboard = { needed: true, started: false, done: false, index: 0, total: 2 };
 

@@ -544,7 +544,7 @@ BODY = r'''<body>
         <button class="sb-brand" id="brand-home" title="回到对话">
           <span class="sb-identity">
             <span class="sb-mark"><svg viewBox="0 0 32 32" aria-hidden="true" role="img"><defs><linearGradient id="xb-brand-gradient" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse"><stop stop-color="#123a91"/><stop offset="1" stop-color="#3977f2"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#xb-brand-gradient)"/><circle cx="10" cy="8.5" r="2" fill="#9be6bf"/><circle cx="22" cy="8.5" r="2" fill="#bcd4ff"/><path d="M16 7.2v7.5c0 3.4-1.4 6.4-4.2 9.1M16 14.8c3.4-1.7 6.8-.6 7 1.8.1 2.2-1.7 3.9-4.7 4.2" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.7 25h8.6" stroke="#9be6bf" stroke-width="1.65" stroke-linecap="round"/></svg></span>
-            <span class="sb-name">Agent Team</span>
+            <span class="sb-name">AgentTeam</span>
             <span class="sb-ver" id="ver"></span>
           </span>
         </button>
@@ -740,8 +740,8 @@ js = rep(js,
 
 js = rep(js,
   "    head.innerHTML = `<b>${esc(whoLabel || '助手')}</b>`;",
-  "    head.innerHTML = `<b>${esc(whoLabel || 'Agent Team')}</b>`;",
-  'add() 助手->Agent Team')
+  "    head.innerHTML = `<b>${esc(whoLabel || 'AgentTeam')}</b>`;",
+  'add() 助手->AgentTeam')
 
 js = rep(js,
   "  let pendingSteps = [];",

@@ -147,6 +147,7 @@ class Plugin:
             "user_disableable": self.user_disableable,
             "default_on": self.default_on,
             "on": self.on,
+            "ref": self.ref,
             "issues": list(self.issues),
             "warnings": list(self.warnings),
         }
@@ -175,7 +176,7 @@ class Plugin:
 BUILTIN_MODES = (
     ("coding", "代码", "读懂整个仓库 → 改 → 跑验证 → 不通过接着改",
      ("fs.read", "fs.write", "shell", "process")),
-    ("chat", "聊天", "普通对话、问���、用本地能力和 MCP 工具",
+    ("chat", "聊天", "普通对话、问答、用本地能力和 MCP 工具",
      ("fs.read", "net")),
     ("office", "办公", "Excel / PPT / Word 的读写、生成、分析、转换",
      ("fs.read", "fs.write")),

@@ -111,7 +111,7 @@ def main() -> None:
             raise RuntimeError(f"拒绝打包疑似凭据或私有配置文件：{forbidden}")
 
         (stage / "release.json").write_text(json.dumps({
-            "name": "Agent Team Server", "version": VERSION,
+            "name": "AgentTeam Server", "version": VERSION,
             "platform": "linux-x64", "kind": "server-source",
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         write_manifest(stage)

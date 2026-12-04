@@ -232,7 +232,7 @@ def main() -> int:
             r = await c.post(base + "/v1/chat/completions", json={
                 "model": "m2",
                 "messages": [
-                    {"role": "system", "content": "你是Agent Team，不要用 emoji"},
+                    {"role": "system", "content": "你是AgentTeam，不要用 emoji"},
                     {"role": "user", "content": "查一下库存"},
                 ],
             })

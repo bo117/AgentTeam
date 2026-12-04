@@ -36,6 +36,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -61,6 +62,59 @@ MAX_ARCHIVE_FILES = 2000
 
 #: 安装来源记录。只记来源和审计摘要，不记凭据。
 INSTALL_LOG = DATA_DIR / "技能安装记录.json"
+
+#: GitHub 直连不通时的镜像前缀（按顺序试，只在直连失败后才走）。
+#: 国内网络下 git clone github.com 经常被重置；镜像能救回来。
+_GIT_MIRRORS = ("https://ghproxy.net/{url}", "https://gh-proxy.com/{url}")
+
+
+def _rmtree(path: Path) -> None:
+    """删目录：Windows 下先去掉只读位。
+
+    git 的 .git/objects 是只读的，`shutil.rmtree(ignore_errors=True)`
+    在 Windows 上会**静默失败**（连异常都不抛）—— 表现是临时目录越积越多，
+    用户看到的就是「下载缓存把盘吃满了」。
+    """
+    for root, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                os.chmod(os.path.join(root, name), stat.S_IWRITE)
+            except OSError:
+                pass
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def _temp_root() -> Path:
+    """下载/解压的临时目录：**不放系统 temp（C 盘）**。
+
+    用户明确要求别往 C 盘装东西；大仓库动辄几百 MB，
+    塞系统盘既吃空间又拖慢解压。优先数据根，其次技能目录下的 .临时。
+    """
+    for base in (DATA_DIR / "临时", SKILLS_DIR / ".临时"):
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+            _sweep_stale(base)
+            probe = base / ".w"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            return base
+        except OSError:
+            continue
+    return Path(tempfile.gettempdir())
+
+
+def _sweep_stale(base: Path, hours: float = 6.0) -> None:
+    """顺手清掉上次崩溃/超时留下的旧临时目录（超过 6 小时）。"""
+    cutoff = time.time() - hours * 3600
+    try:
+        for item in base.glob("wda-skill-*"):
+            try:
+                if item.is_dir() and item.stat().st_mtime < cutoff:
+                    _rmtree(item)
+            except OSError:
+                continue
+    except OSError:
+        pass
 
 #: 硬拦：出现即**拒绝执行**。这些能力一旦被滥用后果不可逆。
 FORBIDDEN_PATTERNS: list[tuple[str, str]] = [
@@ -456,6 +510,19 @@ def _write_install_log(items: dict[str, dict]) -> None:
             pass
 
 
+def _skill_plugin_on(skill_id: str) -> bool:
+    """技能在插件市场里是不是开着。
+
+    技能默认开（装了就该能用）；只有用户显式在插件市场关掉才返回 False。
+    """
+    try:
+        from .pluginstore import plugin_enabled
+
+        return plugin_enabled(f"skill.{skill_id}", True)
+    except Exception:  # noqa: BLE001
+        return True
+
+
 class SkillStore:
     def __init__(self) -> None:
         self.skills: dict[str, Skill] = {}
@@ -489,6 +556,7 @@ class SkillStore:
             return None
 
         sid = str(meta.get("name") or folder.name).strip() or folder.name
+        title = str(meta.get("title") or sid).strip() or sid
         entry = folder / ENTRY
         has_code = bool(meta.get("needs_code")) or entry.exists()
 
@@ -499,13 +567,28 @@ class SkillStore:
             except OSError as exc:
                 issues = [f"读不了 skill.py：{exc}"]
 
+        triggers = _norm_triggers(meta.get("triggers"))
+        if not triggers and not bool(meta.get("always")):
+            # 社区技能大多只有名字和描述，没有 triggers 字段。
+            # 不补的话，装完**永远命不中** —— 用户看到的就是「装上了但对话里用不上」。
+            # 用技能名/标题当唤醒词：说名字就能用，行为可预期。
+            derived: list[str] = []
+            for cand in (sid, title, folder.name):
+                c = str(cand or "").strip()
+                if not c:
+                    continue
+                short_ok = len(c) >= 3 or any("\u4e00" <= ch <= "\u9fff" for ch in c)
+                if short_ok and all(c.lower() != d.lower() for d in derived):
+                    derived.append(c)
+            triggers = derived
+
         return Skill(
             id=sid,
-            title=str(meta.get("title") or sid),
+            title=title,
             description=str(meta.get("description") or "").strip(),
             version=str(meta.get("version") or "1.0.0"),
             author=str(meta.get("author") or ""),
-            triggers=_norm_triggers(meta.get("triggers")),
+            triggers=triggers,
             always=bool(meta.get("always")),
             builtin=bool(meta.get("builtin")),
             device=bool(meta.get("device")),
@@ -545,7 +628,7 @@ class SkillStore:
             return []
         out = []
         for s in self.skills.values():
-            if s.always:
+            if s.always or not _skill_plugin_on(s.id):
                 continue
             for trig in s.triggers:
                 if trig.lower() in t:
@@ -588,10 +671,16 @@ class SkillStore:
         审计**仍然照跑、仍然展示**（装插件时看得见它碰什么），
         只是不再拿它当拦截闸门。
         """
-        out: dict[str, Skill] = {s.id: s for s in self.skills.values() if s.always}
+        out: dict[str, Skill] = {
+            s.id: s for s in self.skills.values()
+            if s.always and _skill_plugin_on(s.id)
+        }
         for sid in extra_ids or []:
             s = self.get(sid)
             if s:
+                if not _skill_plugin_on(s.id):
+                    log.info("档案指定的技能「%s」在插件市场里被停用，已跳过", sid)
+                    continue
                 if s.issues and not s.builtin:
                     # 第三方技能有硬拦问题：仍然跳过，但**必须让用户知道**
                     log.warning("档案指定的第三方技能「%s」有审计问题，已跳过：%s",
@@ -605,8 +694,14 @@ class SkillStore:
         """把需要生效的技能指令拼成一段文本，供注入 System Prompt。"""
         picked = {s.id: s for s in self.auto_load(extra_ids)}
         for s in self.match(text):
-            if not s.issues:
-                picked[s.id] = s
+            # 内置技能不因审计 issues 被跳过：代码随项目发货，
+            # 安装前审计的那套逻辑不该拿来拦已经在本机跑的东西。
+            # 第三方技能仍有硬拦问题就跳过，避免把陌生危险代码注入。
+            if s.issues and not s.builtin:
+                log.warning("匹配到第三方技能「%s」但审计有硬拦问题，已跳过：%s",
+                            s.id, s.issues[0])
+                continue
+            picked[s.id] = s
         if not picked:
             return ""
         blocks = []
@@ -754,31 +849,46 @@ class SkillStore:
                 None, desc="没装 git，装不了远程技能。可以先把仓库下载成 zip，再用下载链接装。",
                 source=src,
             )
-        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-"))
+        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-", dir=str(_temp_root())))
         ref = str(repo.get("ref") or "").strip()
-        cmd = ["git", "clone", "--depth", "1"]
-        if ref:
-            cmd += ["--branch", ref]
-        cmd += [str(repo.get("clone") or src), str(tmp / "repo")]
-        try:
-            proc = subprocess.run(  # noqa: S603
-                cmd, capture_output=True, timeout=120,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-        except subprocess.TimeoutExpired:
-            shutil.rmtree(tmp, ignore_errors=True)
-            return PreparedSource(None, desc="克隆超时（120 秒），网络可能不通", source=src)
-        if proc.returncode != 0:
-            err = (proc.stderr or b"").decode("utf-8", "replace")[:300]
-            shutil.rmtree(tmp, ignore_errors=True)
-            return PreparedSource(None, desc=f"克隆失败：{err}", source=src, ref=ref)
+        clone_url = str(repo.get("clone") or src)
+        attempts = [clone_url]
+        if "github.com" in clone_url:
+            attempts += [m.format(url=clone_url) for m in _GIT_MIRRORS]
+        last_err = ""
+        cloned = False
+        for idx, url in enumerate(attempts):
+            cmd = ["git", "clone", "--depth", "1", "--single-branch"]
+            if ref:
+                cmd += ["--branch", ref]
+            cmd += [url, str(tmp / "repo")]
+            # 上一次失败可能留下半个目录，不清掉 git 会报 "already exists"。
+            _rmtree(tmp / "repo")
+            try:
+                proc = subprocess.run(  # noqa: S603
+                    cmd, capture_output=True, timeout=90,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except subprocess.TimeoutExpired:
+                last_err = "克隆超时（90 秒），网络可能不通"
+                continue
+            if proc.returncode == 0:
+                cloned = True
+                break
+            last_err = (proc.stderr or b"").decode("utf-8", "replace")[:300]
+            if idx == 0 and len(attempts) > 1:
+                log.info("直连克隆失败，改走镜像：%s", attempts[1])
+        if not cloned:
+            _rmtree(tmp)
+            tried = "（直连和镜像都试过了）" if len(attempts) > 1 else ""
+            return PreparedSource(None, desc=f"克隆失败{tried}：{last_err}", source=src, ref=ref)
 
         folder = tmp / "repo"
         clean_sub = _clean_subdir(subdir)
         if clean_sub:
             folder = folder / clean_sub
             if not folder.is_dir():
-                shutil.rmtree(tmp, ignore_errors=True)
+                _rmtree(tmp)
                 return PreparedSource(
                     None, desc=f"地址里的子目录不存在：{clean_sub}",
                     source=src, ref=ref,
@@ -794,28 +904,35 @@ class SkillStore:
 
     def _prepare_archive(self, path: Path, src: str,
                          desc: str) -> PreparedSource:
-        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-"))
+        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-", dir=str(_temp_root())))
         try:
             if path.name.lower().endswith((".tar.gz", ".tgz", ".tar")):
                 _safe_extract_tar(path, tmp)
             else:
                 _safe_extract_zip(path, tmp)
         except (ValueError, OSError, zipfile.BadZipFile, tarfile.TarError) as exc:
-            shutil.rmtree(tmp, ignore_errors=True)
+            _rmtree(tmp)
             return PreparedSource(None, desc=f"压缩包解不开：{exc}", source=src)
         hard, warn = _audit_dir(tmp)
         return PreparedSource(tmp, hard, warn, desc, list_skill_dirs(tmp),
                               src, "", "archive")
 
     def _prepare_archive_url(self, url: str) -> PreparedSource:
-        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-"))
-        archive, err = _download_archive(url, tmp)
+        tmp = Path(tempfile.mkdtemp(prefix="wda-skill-", dir=str(_temp_root())))
+        attempts = [url]
+        if "github.com" in url:
+            attempts += [m.format(url=url) for m in _GIT_MIRRORS]
+        archive, err = None, ""
+        for u in attempts:
+            archive, err = _download_archive(u, tmp)
+            if archive is not None:
+                break
         if archive is None:
-            shutil.rmtree(tmp, ignore_errors=True)
+            _rmtree(tmp)
             return PreparedSource(None, desc=err, source=url)
         prepared = self._prepare_archive(archive, url, f"下载 {url[:120]}")
         if prepared.path is None:
-            shutil.rmtree(tmp, ignore_errors=True)
+            _rmtree(tmp)
         return prepared
 
     def audit_source(self, source: str) -> tuple[Path | None, list[str], list[str], str]:

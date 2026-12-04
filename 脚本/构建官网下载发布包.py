@@ -59,7 +59,7 @@ def build_source_zip(target: Path) -> None:
         for name in ("release.json", "SHA256SUMS"):
             (root / "AgentTeam-Download-Site" / name).unlink(missing_ok=True)
         (root / "源码说明.md").write_text(
-            "# Agent Team 完整源码\n\n"
+            "# AgentTeam 完整源码\n\n"
             "包含桌面应用、Linux 服务器模式、1500 身份库、技能、测试、构建脚本、"
             "通用静态官网和原 Qoder 站点源码。\n\n"
             "不包含 .venv、构建产物、业务数据、真实配置、API Key、邮箱授权码、"
@@ -94,7 +94,7 @@ def main() -> None:
         "source": source,
     }
     release = {
-        "name": "Agent Team",
+        "name": "AgentTeam",
         "version": VERSION,
         "public_download": True,
         "assets": {

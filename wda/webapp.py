@@ -108,7 +108,8 @@ class Response:
 
     @classmethod
     def file(cls, path: Path, *, content_type: str = "", download_name: str = "",
-             close_conn: bool = False) -> Response:
+             close_conn: bool = False,
+             headers: list[tuple[str, str]] | None = None) -> Response:
         """发一个磁盘文件。
 
         >> `close_conn` 必须在这里也声明一份 <<
@@ -123,6 +124,7 @@ class Response:
                                           or "application/octet-stream"),
             download_name=download_name,
             close_conn=close_conn,
+            headers=headers,
         )
 
     @classmethod
@@ -176,6 +178,30 @@ class Response:
         await send({"type": "http.response.body", "body": self.body})
 
 
+class EventStream:
+    """把异步文本块写成 text/event-stream。断开时由 ASGI 取消生成器。"""
+
+    def __init__(self, chunks) -> None:
+        self._chunks = chunks
+
+    async def send(self, send) -> None:
+        await send({
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [
+                (b"content-type", b"text/event-stream; charset=utf-8"),
+                (b"cache-control", b"no-cache"),
+                (b"x-accel-buffering", b"no"),
+            ],
+        })
+        try:
+            async for chunk in self._chunks:
+                data = chunk.encode("utf-8") if isinstance(chunk, str) else chunk
+                await send({"type": "http.response.body", "body": data, "more_body": True})
+        finally:
+            await send({"type": "http.response.body", "body": b"", "more_body": False})
+
+
 # ================================================================== 静态文件
 
 
@@ -186,29 +212,13 @@ class Response:
 #: 用 `__file__` 定位一次，两个模块各算各的，结果一样。
 WEB_STATIC_ROOT = BUNDLE_ROOT / "wda" / "web"
 
+#: 新版 React 前端的构建产物目录。存在时优先于旧前端提供服务；
+#: 回滚 = 删掉这个目录，旧前端立刻恢复，不需要改代码。
+WEB_NEXT_ROOT = BUNDLE_ROOT / "wda" / "web_next"
 
-def _serve_web_static(path: str) -> Response | None:
-    """把 URL 路径映射到 `wda/web/` 下的真实文件。
 
-    返回 None = 这里没有这个文件，让调用方继续走 404。
-
-    >> 不设前缀白名单，改成「文件真的存在才服务」 <<
-    第一版只允许 `/app/` `/桥接/` `/services/` 三个前缀，
-    结果 `/app`（浏览器地址栏少个尾斜杠）匹配不上，直接 404 ——
-    而用户在地址栏里输的就是 `/app`。
-    **与其穷举前缀，不如直接问文件系统**：
-    `resolve()` 之后还在 `wda/web/` 里、且确实是个文件，就发出去。
-
-    >> 目录请求自动补 index.html <<
-    `/app` 和 `/app/` 都映射到 `app/index.html`，
-    两种写法都能开。
-
-    >> 安全：resolve 之后必须还在根目录里 <<
-    这个服务默认只听本机，但 `allow_lan` 打开时能被局域网访问，
-    那时 `/../../配置/配置.yaml` 就能把 API Key 读走。
-    只看字符串里有没有 `..` 不够（符号链接也能绕），
-    必须 `resolve()` 之后比真实路径前缀。
-    """
+def _serve_from_root(根: Path, path: str) -> Response | None:
+    """把 URL 路径映射到指定根目录下的真实文件。找不到返回 None。"""
     if not path or path == "/":
         return None
 
@@ -217,7 +227,7 @@ def _serve_web_static(path: str) -> Response | None:
         return None
 
     try:
-        根 = WEB_STATIC_ROOT.resolve()
+        根 = 根.resolve()
         目标 = (根 / 相对).resolve()
     except (OSError, ValueError):
         return None
@@ -256,6 +266,60 @@ def _serve_web_static(path: str) -> Response | None:
         类型 = "application/octet-stream"
 
     return Response.file(目标, content_type=类型, close_conn=True)
+
+
+def _serve_web_static(path: str) -> Response | None:
+    """静态文件调度：新版前端目录优先，找不到回退旧前端目录。
+
+    回滚方式：删掉 `wda/web_next/`，旧界面立刻恢复。
+    """
+    shell = _serve_shell_dist(path)
+    if shell is not None:
+        return shell
+    for 根 in (WEB_NEXT_ROOT, WEB_STATIC_ROOT):
+        resp = _serve_from_root(根, path)
+        if resp is not None:
+            return resp
+    return None
+
+
+def _shell_dist_root() -> Path | None:
+    """界面构建目录。默认是项目里的 ui/dist，也可以用 WDA_SHELL_DIST 指到别处。"""
+    raw = os.environ.get("WDA_SHELL_DIST", "").strip()
+    root = Path(raw) if raw else Path(__file__).resolve().parents[1] / "ui" / "dist"
+    try:
+        root = root.resolve()
+    except OSError:
+        return None
+    return root if root.is_dir() else None
+
+
+def _serve_shell_dist(path: str) -> Response | None:
+    root = _shell_dist_root()
+    if root is None or not path or path == "/":
+        return None
+    try:
+        target = (root / path.lstrip("/")).resolve()
+        target.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    if target.is_dir():
+        target = target / "index.html"
+    if not target.is_file():
+        return None
+    suffix = target.suffix.lower()
+    content_type = {
+        ".js": "text/javascript; charset=utf-8",
+        ".mjs": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".html": "text/html; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".woff": "font/woff",
+        ".woff2": "font/woff2",
+        ".ttf": "font/ttf",
+    }.get(suffix) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+    return Response.file(target, content_type=content_type, close_conn=True)
 
 
 # ================================================================== WebSocket
@@ -686,6 +750,7 @@ class MiniApp:
             if scope.get('scheme') != 'https' and (ServerAuth.server_mode() or
                     (scope.get('client') or ('',))[0] not in _LOCAL_HOSTNAMES):
                 await Response.error(403, '远程接入必须使用 HTTPS').send(send)
+                return
             response = await _agentbus_call(path.rsplit('/', 1)[1], await _read_body(receive), token=parts[1])
             await response.send(send)
             return
@@ -763,7 +828,7 @@ class MiniApp:
             if fn_post is None:
                 await Response.error(404, f"没有这个路径：{path}").send(send)
                 return
-            body = await _read_body(receive)
+            body = await _read_body(receive, 32 * 1024 * 1024 if path == "/api/bot" else 256 * 1024)
             try:
                 resp = await fn_post(query, body)
             except Exception as exc:  # noqa: BLE001

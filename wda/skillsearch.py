@@ -70,6 +70,11 @@ def _token() -> str:
             or os.environ.get("GH_TOKEN") or "").strip()
 
 
+def _gitee_token() -> str:
+    """Gitee 搜索接口现在不带令牌只回空数组，等于搜不了。"""
+    return (os.environ.get("GITEE_TOKEN") or "").strip()
+
+
 def _headers() -> dict[str, str]:
     h = {"Accept": "application/vnd.github+json",
          "User-Agent": "wda-skill-search"}
@@ -79,9 +84,19 @@ def _headers() -> dict[str, str]:
     return h
 
 
-def _to_items(raw: dict[str, Any], source: str) -> list[RemoteSkill]:
+def _to_items(raw: Any, source: str) -> list[RemoteSkill]:
+    # Gitee 的 API 直接回**数组**，GitHub 回 {"items": [...]}。
+    # 以前只按字典解，Gitee 一搜就 AttributeError（'list' object has no attribute 'get'）。
+    if isinstance(raw, list):
+        rows = raw
+    elif isinstance(raw, dict):
+        rows = raw.get("items") or []
+    else:
+        rows = []
     out: list[RemoteSkill] = []
-    for it in raw.get("items") or []:
+    for it in rows:
+        if not isinstance(it, dict):
+            continue
         full = str(it.get("full_name") or it.get("path_with_namespace") or "")
         if not full:
             continue
@@ -91,8 +106,8 @@ def _to_items(raw: dict[str, Any], source: str) -> list[RemoteSkill]:
             stars = int(it.get("stargazers_count") or 0)
             updated = str(it.get("pushed_at") or "")[:10]
         else:
-            url = str(it.get("html_url") or f"https://gitee.com/{full}")
-            web = url
+            web = str(it.get("html_url") or f"https://gitee.com/{full}")
+            url = str(it.get("clone_url") or (web + ".git"))
             stars = int(it.get("stargazers_count") or it.get("stars_count") or 0)
             updated = str(it.get("updated_at") or "")[:10]
         out.append(RemoteSkill(
@@ -131,7 +146,15 @@ async def search(q: str, *, source: str = "github",
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as c:
             if source == "gitee":
-                r = await c.get(GITEE_SEARCH, params={"q": query, "per_page": limit},
+                token = _gitee_token()
+                if not token:
+                    # 实测：不带令牌的 Gitee 搜索**恒回空数组**，看起来像「没搜到」，
+                    # 实际是没权限。直接说清楚，别让用户以为是自己词写得不对。
+                    return [], ("Gitee 搜索现在要私人令牌：gitee.com → 设置 → 私人令牌，"
+                                "生成后设环境变量 GITEE_TOKEN 再重启。"
+                                "也可以直接粘贴仓库地址安装；GitHub 搜索不需要令牌。")
+                r = await c.get(GITEE_SEARCH,
+                                params={"q": query, "per_page": limit, "access_token": token},
                                 headers={"User-Agent": "wda"})
             else:
                 r = await c.get(GITHUB_SEARCH,
@@ -141,11 +164,14 @@ async def search(q: str, *, source: str = "github",
         return [], _friendly(exc)
 
     if r.status_code == 403:
-        return "", "被限流了 —— 配置 GITHUB_TOKEN 环境变量能提到 30 次/分钟。"
+        return [], ("被限流了 —— 配置 GITHUB_TOKEN 环境变量能提到 30 次/分钟。"
+                    if source == "github" else "Gitee 拒绝访问：检查 GITEE_TOKEN 是否有效。")
+    if r.status_code == 401:
+        return [], "令牌无效（401）：重新生成后再设环境变量。"
     if r.status_code == 422:
-        return [], "搜索词被 GitHub 拒了（可能是特殊字符太多）。"
+        return [], "搜索词被拒了（可能是特殊字符太多）。"
     if r.status_code != 200:
-        return [], f"GitHub 返回 {r.status_code}"
+        return [], f"{'GitHub' if source == 'github' else 'Gitee'} 返回 {r.status_code}"
 
     try:
         data = r.json()

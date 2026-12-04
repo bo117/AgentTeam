@@ -70,7 +70,7 @@ def 找Python() -> str:
 
 def main() -> int:
     说("=" * 56)
-    说("Agent Team · 环境安装")
+    说("AgentTeam · 环境安装")
     说("=" * 56)
     说()
 

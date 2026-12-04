@@ -1301,7 +1301,7 @@ def _server_python() -> str:
     """自带 MCP server（``python -m wda.mcp_demo_server``）该用哪个解释器。
 
     >> 为什么不能直接给 sys.executable <<
-    打成 exe 之后 ``sys.executable`` 是**Agent Team自己**，拿它去 ``-m`` 一个
+    打成 exe 之后 ``sys.executable`` 是**AgentTeam自己**，拿它去 ``-m`` 一个
     Python 模块只会再开一个界面。exe 模式回到项目里的 ``.venv``；
     连它都没有就返回空串，让上层如实说「这台机器跑不了自带 server」，
     不要起一个注定死的子进程去换一句「Connection closed」。
@@ -1372,10 +1372,10 @@ def environment_report(*, refresh: bool = False) -> dict[str, Any]:
 #: 装不上时的「怎么补」。**报错要说三件事**：哪里不对、为什么、你能怎么做。
 _FIX = {
     "npx": "装 Node.js LTS：https://nodejs.org/ 下载装好，"
-           "或命令行 winget install OpenJS.NodeJS.LTS。装完重启Agent Team，这行自己变绿。",
-    "uvx": "装 uv：命令行 .venv\\Scripts\\pip install uv（或 winget install astral-sh.uv），装完重启Agent Team。",
-    "mcp_package": "命令行跑 .venv\\Scripts\\python -m pip install \"mcp>=1.0\"，装完重启Agent Team。",
-    "python": "项目里没有可用的 Python。双击「装环境.py」建一遍 .venv，再重启Agent Team。",
+           "或命令行 winget install OpenJS.NodeJS.LTS。装完重启AgentTeam，这行自己变绿。",
+    "uvx": "装 uv：命令行 .venv\\Scripts\\pip install uv（或 winget install astral-sh.uv），装完重启AgentTeam。",
+    "mcp_package": "命令行跑 .venv\\Scripts\\python -m pip install \"mcp>=1.0\"，装完重启AgentTeam。",
+    "python": "项目里没有可用的 Python。双击「装环境.py」建一遍 .venv，再重启AgentTeam。",
 }
 
 

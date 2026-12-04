@@ -873,7 +873,7 @@ def move_path(src: str, dst: str, *, overwrite: bool = False) -> OpResult:
         return OpResult(False, f"找不到：{s}")
     if _is_launcher(s):
         return OpResult(False,
-                        f"{s.name} 是桌面启动入口，双击它才能打开Agent Team，"
+                        f"{s.name} 是桌面启动入口，双击它才能打开AgentTeam，"
                         f"不能移走。"
                         f"要挪的话自己拖，这个入口得留在桌面上。")
     if d.exists() and not overwrite:
@@ -1173,6 +1173,14 @@ def run_command(command: str, *, timeout: int = 60, cwd: str = "") -> OpResult:
     # 二次防线：即便闸门被绕过，这里也拦一道
     if _DEADLY.search(cmd):
         raise BlockedError(f"这条命令会破坏系统数据，我不执行：\n`{cmd}`")
+
+    if IS_WINDOWS:
+        # >> cmd 内建命令把正斜杠当开关 <<
+        # 模型常按 Linux 习惯写 `mkdir outputs/审批`，cmd 会报
+        # 「命令语法不正确」——实测 dir/mkdir 对 a/b 路径直接失败。
+        # 只转换「夹在两段正常字符之间」的 /（路径分隔符），
+        # 保留 `/s` `/w` 这类开关和 http:// 里的双斜杠。
+        cmd = re.sub(r"(?<=[\w.\u4e00-\u9fff])/(?=[\w.\u4e00-\u9fff])", r"\\", cmd)
 
     workdir = Path(cwd) if cwd else ROOT
     if IS_WINDOWS:

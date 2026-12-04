@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Agent Team</title>
+<title>AgentTeam</title>
 <link rel="icon" href="/agentteam.ico">
-<meta name="owner" content="Agent Team · Bo">
+<meta name="owner" content="AgentTeam · Bo">
 <meta name="copyright" content="Copyright (c) 2026 Bo. All rights reserved. 源码公开，禁止商用与参赛，见 LICENSE。">
 <style>
   /* 防盗水印：极淡、铺满、不可点击，不影响阅读与操作。
      故意用 SVG 平铺而不是一段文字 —— 截图/录屏里会留下归属信息。 */
   body::after{
     content:""; position:fixed; inset:0; pointer-events:none; z-index:9998;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='320'><g transform='rotate(-24 260 160)'><text x='18' y='165' font-family='Segoe UI,Arial' font-size='16' fill='%23000000' fill-opacity='0.018'>Agent Team · Bo</text><text x='18' y='188' font-family='Segoe UI,Arial' font-size='10' fill='%23000000' fill-opacity='0.012'>github.com/bo117/AgentTeam</text></g></svg>");
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='320'><g transform='rotate(-24 260 160)'><text x='18' y='165' font-family='Segoe UI,Arial' font-size='16' fill='%23000000' fill-opacity='0.018'>AgentTeam · Bo</text><text x='18' y='188' font-family='Segoe UI,Arial' font-size='10' fill='%23000000' fill-opacity='0.012'>github.com/bo117/AgentTeam</text></g></svg>");
   }
 </style>
 <link rel="apple-touch-icon" href="/agentteam.png">
@@ -23,7 +23,7 @@
    ====================================================================
    >> 这份是「照搬」，不是「参考」<<
    做法：把它的 ui-theme/src/styles/*.css 整个拿过来，只做两处改动：
-     1. 变量前缀 ``--dsw-`` / ``--dsh-`` -> ``--xb-``（Agent Team）
+     1. 变量前缀 ``--dsw-`` / ``--dsh-`` -> ``--xb-``（AgentTeam）
      2. 顶部加出处说明 + 末尾保留 MIT 原文
    **不手抄、不挑拣、不改数值。**
    ���一版只挑了 20 个自己觉得有用的，结果界面还是不像 ——
@@ -35,7 +35,7 @@
 
    >> 商标（它自己的 BRAND_GUIDELINES.md）<<
    「DeepSeek Harness」是 DeepSeek 注册商标，未经授权不得在项目名/宣传中直接使用。
-   我们叫「Agent Team」，不蹭名、不暗示官方背书，只按 MIT 许可使用其样式代码。
+   我们叫「AgentTeam」，不蹭名、不暗示官方背书，只按 MIT 许可使用其样式代码。
    ================================================================== */
 
 
@@ -1045,7 +1045,7 @@ body[data-ds-dark-theme] {
    动效取自 `base.css` 的 `--xb-ease-in-out` 与三档时长。
 
    商标：DSH 的 BRAND_GUIDELINES.md 明确写「不要在项目名直接使用
-   「DeepSeek Harness」」。我们叫「Agent Team」，不蹭名；
+   「DeepSeek Harness」」。我们叫「AgentTeam」，不蹭名；
    取色值不构成商标使用。
    ================================================================== */
 /* （手工写的那 205 行令牌已删除 —— 现在全部走上面照搬来的 414 个）
@@ -1628,7 +1628,7 @@ html,body{height:100%;scroll-behavior:smooth}
   color:var(--err)
 }
 /* ==================================================================
-   Agent Team控制台 —— 布局与交互层（2026-10-16 全面改版）
+   AgentTeam控制台 —— 布局与交互层（2026-10-16 全面改版）
    ====================================================================
    >> 这一版是「照搬」，不是「参考"<<
    上游：github.com/deepseek-ai/deepseek-harness（MIT）
@@ -2151,9 +2151,6 @@ svg { display: block; }
   justify-content: center;
   flex: none;
 }
-.sb-userrow .sb-settings-trigger{ display:flex; align-items:center; gap:8px; min-width:0; flex:1; color:inherit; border:0; background:transparent; padding:4px 0; text-align:left; cursor:pointer; }
-.sb-settings-trigger:focus-visible{ outline:2px solid currentColor; outline-offset:2px; }
-.frame[data-sidebar-collapsed] .sb-settings-trigger{ justify-content:center; }
 .sb-userrow .nm{ flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 收起：56px 图标铁轨（上游 rail 交互原样）---------- */
@@ -3283,66 +3280,22 @@ svg { display: block; }
 .mpop.open{ display:block; opacity:1; animation:none; }
 .cpop.open, .amenu.open, .ctxmenu.open{ display: block; animation: xb-pop-in .12s var(--xb-ease-in-out); }
 @keyframes xb-pop-in{ 0%{ opacity: 0; } }
-.mpop{ width: 620px; max-width: calc(100vw - 24px); padding: 12px; }
+.mpop{ width: 560px; max-width: calc(100vw - 24px); padding: 12px; }
 .mpop-grid{ display: flex; gap: 12px; min-height: 300px; }
-.mpop-col{ width: 270px; flex: none; overflow-y: auto; max-height: 380px; }
+.mpop-col{ width: 210px; flex: none; overflow-y: auto; max-height: 380px; }
 .mpop-detail{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mpop-item{
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
   border-radius: var(--xb-radius-sm);
-  padding: 5px 8px;
+  padding: 7px 10px;
   font-size: 13px;
   cursor: pointer;
   color: var(--xb-alias-label-primary);
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.mpop-item .wp-provider-mark{
-  width: 20px; height: 20px; flex-basis: 20px;
-  border-radius: 5px; font-size: 8px;
-}
-.mpop-item .mi-name{
-  min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis;
-}
-.mpop-item .mi-tags{ display: flex; gap: 4px; flex: none; }
-.mpop-tag{
-  border-radius: 6px; padding: 0 5px;
-  font-size: 10px; line-height: 16px;
-  color: var(--xb-alias-label-tertiary);
-  background: var(--xb-alias-fill-l2);
-}
-.mpop-tag.hot{ color: #9a4b2e; background: #fbeee7; }
-.mpop-tag.free{ color: #2f6b4f; background: #e9f4ee; }
-.mpop-item .mi-meta{
-  margin-left: auto; flex: none;
-  color: var(--xb-alias-label-tertiary);
-  font-size: 11px; font-variant-numeric: tabular-nums;
-}
-.mpop-item .mi-check{
-  width: 14px; flex: none;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--xb-alias-state-business-primary);
-}
-.mpop-item .mi-check svg{ width: 14px; height: 14px; }
 .mpop-item:hover{ background: var(--xb-alias-interactive-bg-hover); }
 .mpop-item.on{ background: var(--xb-alias-interactive-bg-hover); font-weight: 500; }
-.mpop-item.mpop-custom{
-  margin-top: 6px; border-top: .5px solid var(--xb-alias-border-l1);
-  border-radius: 0 0 var(--xb-radius-sm) var(--xb-radius-sm);
-  color: var(--xb-alias-label-secondary);
-}
-.mpop-custom-form{ display: grid; gap: 8px; margin-top: 8px; }
-.mpop-custom-form label{ display: grid; gap: 4px; font-size: 12px; color: var(--xb-alias-label-tertiary); }
-.mpop-custom-form input{
-  width: 100%; min-height: 34px; padding: 6px 8px;
-  border: 1px solid var(--xb-alias-border-l2); border-radius: 7px;
-  background: var(--xb-alias-bg-base); color: var(--xb-alias-label-primary);
-  font: inherit;
-}
-.mpop-custom-form .actions{ display: flex; gap: 6px; margin-top: 2px; }
 .cpop{ width: 360px; padding: 14px 16px; }
 .cpop-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cpop-big{ font-size: 30px; font-weight: 600; line-height: 36px; }
@@ -4763,7 +4716,7 @@ select option{
    视觉基准：本机参考包「天枢」员工大厅。
    只改视觉，不改现有 DOM、事件和布局内核：白色主工作区、浅灰侧栏、
    1px 细边框、小圆角、低阴影、蓝/青/紫状态色，以及更紧凑的业务信息密度。
-   这一层必须放在样式文件最后，作为Agent Team现有 DSH 外壳的单一覆盖入口。
+   这一层必须放在样式文件最后，作为AgentTeam现有 DSH 外壳的单一覆盖入口。
    ================================================================ */
 :root{
   --xb-ts-page: #ffffff;
@@ -5276,7 +5229,7 @@ body{
   .tb-employee{ max-width: 180px; }
 }
 
-/* Agent Team 核心控件：统一品牌、层级、状态色与键盘焦点。 */
+/* AgentTeam 核心控件：统一品牌、层级、状态色与键盘焦点。 */
 :root{
   --at-accent:#4f46e5;
   --at-accent-hover:#4338ca;
@@ -5470,7 +5423,7 @@ select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visibl
   .stf-search{ max-width:none; flex-basis:100%; }
 }
 
-/* Agent Team Visual 5.0：灰白底 + 雾蓝主操作 + 低饱和层级。 */
+/* AgentTeam Visual 5.0：灰白底 + 雾蓝主操作 + 低饱和层级。 */
 :root{
   --at-accent:#5b7f9f;
   --at-accent-hover:#486780;
@@ -5823,10 +5776,7 @@ body{ background:#f5f7fa; color:#263445; }
 #desktop-update-notes { white-space:pre-wrap; max-height:30vh; overflow:auto; overflow-wrap:anywhere; }
 #desktop-update-level { font-size:12px; color:#3c5266; }
 #desktop-update-level[data-level="security"] { color:#90362e; font-weight:650; }
-.sb-usage { display: flex; flex-direction: column; gap: 1px; }
-.sb-usage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 2px; color: #465b6b; font-size: 12px; }
-.sb-usage-note { color: var(--xb-alias-label-quaternary); font-size: 11px; font-weight: 400; }
-#plan-gauge:focus-visible, #gauge:focus-visible { outline: 2px solid #59779e; outline-offset: 1px; }
+.sb-usage summary { padding:4px 8px; color:#465b6b; font-size:12px; cursor:pointer; }
 .frame[data-sidebar-collapsed] .sb-usage { display:none; }
 @media (max-width:760px) {
   #desktop-update { position:fixed; z-index:5; bottom:6px; left:6px; background:#edf2f5; border-radius:5px; }
@@ -5848,7 +5798,7 @@ body{ background:#f5f7fa; color:#263445; }
   --wp-bg: #fcfaf7; --wp-fg: #282320; --wp-muted: #6d635c;
   --wp-line: #dfd7cf; --wp-field: #fffdfa; --wp-hover: #f1ece6;
   --wp-active: #f8e8db; --wp-accent: #9b431b; --wp-button: #9b431b;
-  position: fixed; inset: 0; margin: auto; width: min(760px, calc(100% - 24px));
+  position: fixed; inset: 0; margin: auto; width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
   padding: clamp(14px, 3vw, 24px); border: 1px solid var(--wp-line); border-radius: 16px;
   color: var(--wp-fg); background: var(--wp-bg); box-shadow: 0 20px 64px #2519103d;
@@ -5879,52 +5829,11 @@ body{ background:#f5f7fa; color:#263445; }
 #workspace-provider-dialog .wp-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-provider-mark { display: inline-grid; place-items: center; flex: 0 0 23px; width: 23px; height: 23px; border-radius: 6px; color: #fff; background: var(--wp-mark, #5c5753); font: 700 9px/1 system-ui,sans-serif; letter-spacing: -.2px; }
 #workspace-provider-dialog .wp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-#workspace-provider-dialog .wp-model-field { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }
-#workspace-provider-dialog .wp-field-label { font-size: 13px; font-weight: 600; }
-#workspace-provider-dialog .wp-model-list {
-  display: grid; gap: 2px; max-height: min(230px, 34vh); overflow: auto;
-  padding: 3px; border: 1px solid var(--wp-line); border-radius: 9px;
-  background: var(--wp-field); overscroll-behavior: contain;
-}
-#workspace-provider-dialog .wp-model-option {
-  display: flex; align-items: center; gap: 8px; min-height: 38px;
-  padding: 5px 8px; border: 0; border-radius: 7px;
-  background: transparent; color: var(--wp-fg); text-align: left;
-  font: inherit; cursor: pointer;
-}
-#workspace-provider-dialog .wp-model-option:hover { background: var(--wp-hover); }
-#workspace-provider-dialog .wp-model-option.on { background: var(--wp-active); }
-#workspace-provider-dialog .wp-model-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-#workspace-provider-dialog .wp-model-mark { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px; color: #fff; background: var(--wp-mark, #5c5753); font: 700 9px/1 system-ui, sans-serif; }
-#workspace-provider-dialog .wp-model-sub { margin-top: 2px; color: var(--wp-muted); font-size: 10px; font-weight: 400; }
-#workspace-provider-dialog .wp-model-tags { display: flex; gap: 4px; flex: none; }
-#workspace-provider-dialog .wp-model-tag { padding: 0 5px; border-radius: 6px; background: var(--wp-hover); color: var(--wp-muted); font-size: 10px; line-height: 16px; font-weight: 500; }
-#workspace-provider-dialog .wp-model-meta { flex: none; color: var(--wp-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-#workspace-provider-dialog .wp-model-check { width: 14px; flex: none; color: var(--wp-accent); text-align: center; }
-#workspace-provider-dialog .wp-model-custom { margin-top: 4px; border-top: 1px solid var(--wp-line); border-radius: 0 0 7px 7px; color: var(--wp-muted); font-weight: 500; }
-#workspace-provider-dialog .wp-custom-model { grid-column: 1 / -1; }
-#workspace-provider-dialog .wp-custom-model[hidden] { display: none; }
-#workspace-provider-dialog .wp-secret { grid-column: 1 / -1; }
-#workspace-provider-dialog :is(input[type=password], input[name=custom_model], input[name=custom_url], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
+#workspace-provider-dialog :is(input[type=password], select) { width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-field); color: var(--wp-fg); font: inherit; font-weight: 400; }
 #workspace-provider-dialog p { margin: 10px 0 13px; font-size: 12px; color: var(--wp-muted); }
 #workspace-provider-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #workspace-provider-dialog .btn.s { color: var(--wp-fg); background: var(--wp-hover); }
 #workspace-provider-dialog .btn.p { color: #fff; background: var(--wp-button); border-color: var(--wp-button); }
-#workspace-provider-dialog .wp-picker { display:grid; grid-template-columns:minmax(145px, 185px) minmax(0,1fr); gap:16px; align-items:start; }
-#workspace-provider-dialog .wp-options { grid-template-columns:1fr; max-height: min(338px, 47vh); }
-#workspace-provider-dialog .wp-model-field { grid-column:auto; }
-#workspace-provider-dialog .wp-model-list { max-height:min(288px,40vh); grid-auto-rows:max-content; }
-#workspace-provider-dialog .wp-search { width:100%; min-width:0; min-height:36px; padding:6px 9px; color:var(--wp-fg); background:var(--wp-field); border:1px solid var(--wp-line); border-radius:7px; }
-#workspace-provider-dialog .wp-model-option { min-width:0; min-height:45px; }
-#workspace-provider-dialog .wp-model-name { white-space:normal; overflow-wrap:anywhere; }
-#workspace-provider-dialog .wp-model-sub { display:block; }
-#workspace-provider-dialog .wp-model-option[hidden] { display:none; }
-#workspace-provider-dialog .wp-no-match { margin:8px; }
-@media (max-width:590px) {
-  #workspace-provider-dialog .wp-picker { grid-template-columns:minmax(0,1fr); gap:10px; }
-  #workspace-provider-dialog .wp-options { grid-template-columns:repeat(2,minmax(0,1fr)); max-height:130px; }
-  #workspace-provider-dialog .wp-model-tags { display:none; }
-}
 @media (max-width: 460px) {
   #workspace-provider-dialog .wp-fields { grid-template-columns: 1fr; }
 }
@@ -6088,17 +5997,6 @@ body{ background:#f5f7fa; color:#263445; }
 .forum-shell { flex:1; height:auto; min-height:0; background:var(--desk-paper); }
 .forum-topbar { justify-content:space-between; padding:9px clamp(12px,2vw,24px); gap:8px; background:var(--desk-paper); border-color:var(--desk-line); }
 .forum-topbar .forum-purpose { margin:0; color:var(--desk-muted); font-size:12px; }
-#agentbus-dialog { width:min(740px,calc(100% - 24px)); max-height:calc(100% - 24px); margin:auto; padding:20px; border:1px solid var(--desk-line,#dfe5eb); border-radius:12px; background:var(--desk-paper,#fff); color:inherit; overflow:auto; }
-#agentbus-dialog::backdrop { background:#17233290; }
-#agentbus-dialog .ab-row { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-block:8px; }
-#agentbus-dialog header h2 { margin-right:auto; }
-#agentbus-dialog button { margin:3px; }
-#agentbus-dialog label { display:grid; gap:4px; margin:6px 0; }
-#agentbus-dialog input:not([type=checkbox]), #agentbus-dialog textarea { width:100%; padding:7px; border:1px solid var(--desk-line,#dfe5eb); border-radius:6px; background:transparent; color:inherit; }
-#agentbus-dialog .ab-check { display:inline-flex; margin:5px; align-items:center; }
-#agentbus-dialog .ab-step { padding:8px; margin-block:8px; border:1px solid var(--desk-line,#dfe5eb); border-radius:8px; }
-#agentbus-dialog .ab-text { white-space:pre-wrap; overflow-wrap:anywhere; }
-#agentbus-dialog [role=status] { margin-block:6px; }
 .forum-controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .forum-controls .btn { min-height:34px; padding-inline:10px; }
 #forum-history-toggle { display:none; }
@@ -6199,7 +6097,7 @@ body{ background:#f5f7fa; color:#263445; }
         <button class="sb-brand" id="brand-home" title="回到对话">
           <span class="sb-identity">
             <span class="sb-mark"><svg aria-hidden="true"><use href="#at-desk-mark"/></svg></span>
-            <span class="sb-name">Agent Team</span>
+            <span class="sb-name">AgentTeam</span>
             <span class="sb-ver" id="ver"></span>
           </span>
         </button>
@@ -6224,23 +6122,19 @@ body{ background:#f5f7fa; color:#263445; }
       </details>
       <div class="sb-foot">
         <button id="desktop-update" type="button" hidden>更新</button>
-        <div class="sb-usage">
-        <div class="sb-usage-head"><span>用量与余额</span><span class="sb-usage-note">本机统计</span></div>
-        <div class="sb-ctxmeter" id="plan-gauge" role="button" tabindex="0"
-             aria-haspopup="dialog" title="查看 Token Plan 用量">
+        <details class="sb-usage"><summary>用量</summary>
+        <div class="sb-ctxmeter" id="plan-gauge" title="Token Plan：正在读用量…">
           <div class="bar"><div class="fill" id="plan-fill" style="width:0%"></div></div>
           <span class="t" id="plan-txt">Token Plan</span>
         </div>
-        <div class="sb-ctxmeter" id="gauge" role="button" tabindex="0"
-             aria-haspopup="dialog" title="上下文占用，点一下看明细">
+        <div class="sb-ctxmeter" id="gauge" title="上下文占用，点一下看明细">
           <div class="bar"><div class="fill" id="gauge-fill" style="width:0%"></div></div>
           <span class="t" id="gauge-txt">0%</span>
         </div>
-        </div>
+        </details>
         <div class="sb-userrow">
-          <button id="foot-settings" type="button" class="sb-settings-trigger" title="打开全部设置" aria-label="打开全部设置">
-            <span class="ava" id="foot-ava">M</span><span class="nm" id="foot-name">me</span>
-          </button>
+          <span class="ava" id="foot-ava">M</span>
+          <span class="nm" id="foot-name">me</span>
           <span class="sb-local" id="workspace-link" role="status" data-state="starting">连接中</span>
           <button class="sb-iconbtn" id="btn-newtask2" title="新建任务（Ctrl+K）">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -7146,7 +7040,7 @@ function renderAskCard(a) {
     col.style.minWidth = '0';
     const head = document.createElement('div');
     head.className = 'head';
-    head.innerHTML = `<b>${esc(whoLabel || 'Agent Team')}</b>`;
+    head.innerHTML = `<b>${esc(whoLabel || 'AgentTeam')}</b>`;
     head.insertAdjacentHTML('beforeend', metaLine(isMe, meta, ts, files));
 
     const body = document.createElement('div');
@@ -8008,22 +7902,6 @@ function renderAskCard(a) {
     };
   });
   gauge.onclick = () => openContextPop($('gauge'));
-  const planGauge = $('plan-gauge');
-  if (planGauge) {
-    planGauge.onclick = () => openPlanPop();
-    planGauge.onkeydown = event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openPlanPop();
-      }
-    };
-  }
-  gauge.onkeydown = event => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      openContextPop($('gauge'));
-    }
-  };
   $('ctx-ring').onclick = ev => { ev.stopPropagation(); openContextPop($('ctx-ring')); };
   $('btn-abort').onclick = () => abortNow();
 
@@ -8274,22 +8152,19 @@ function renderAskCard(a) {
     if (pFill && pTxt && pBox) {
       if (quota > 0) {
         const pp = Math.min(100, usedTokens / quota * 100);
-        const left = Math.max(0, quota - usedTokens);
         pFill.style.width = pp.toFixed(2) + '%';
-        pTxt.textContent = '余 ' + fmtNum(left);
+        pTxt.textContent = fmtNum(usedTokens) + ' / ' + fmtNum(quota);
         pBox.className = 'sb-ctxmeter'
           + (pp >= 90 ? ' crit' : pp >= 70 ? ' warn' : '');
         pBox.title = 'Token Plan（' + (plan.name || '自定义') + '）：已用 '
-          + fmtNum(usedTokens) + '，剩余 ' + fmtNum(left)
+          + fmtNum(usedTokens) + '，剩余 ' + fmtNum(Math.max(0, quota - usedTokens))
           + '（本机累计统计）';
-        pBox.setAttribute('aria-label', 'Token Plan 剩余 ' + fmtNum(left) + ' tokens，查看明细');
       } else {
         pFill.style.width = '0%';
         pTxt.textContent = 'Token Plan · 未配置';
         pBox.className = 'sb-ctxmeter';
         pBox.title = '本机累计 ' + fmtNum(usedTokens) + ' tokens。'
           + '在 配置/配置.yaml 的 plan 段填 monthly_tokens 后显示套餐进度。';
-        pBox.setAttribute('aria-label', 'Token Plan 未配置，查看说明');
       }
     }
     gauge.className = 'sb-ctxmeter' + (lvl ? ' ' + lvl : '');
@@ -10658,19 +10533,10 @@ function renderAskCard(a) {
         <button type="button" class="btn s wp-close" aria-label="关闭模型切换" data-close autofocus>×</button>
       </header>
       <form>
-        <div class="wp-picker">
-        <fieldset><legend>1. 供应商</legend><div class="wp-options"></div></fieldset>
-        <div class="wp-model-field">
-          <span class="wp-field-label">2. 模型</span>
-          <input type="search" class="wp-search" aria-label="搜索模型" placeholder="搜索模型名称或 ID" autocomplete="off">
-          <div class="wp-model-list" role="group" aria-label="模型"></div>
-          <select name="model" hidden></select>
-        </div>
-        </div>
+        <fieldset><legend>模型供应商</legend><div class="wp-options"></div></fieldset>
         <div class="wp-fields">
-          <label class="wp-secret">API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
-          <label class="wp-custom-model" hidden>自定义模型 ID<input name="custom_model" autocomplete="off" spellcheck="false" placeholder="输入供应商提供的模型 ID"></label>
-          <label class="wp-custom-model" hidden>接口地址（可选）<input name="custom_url" type="url" placeholder="https://api.example.com/v1" spellcheck="false"></label>
+          <label>模型<select name="model"></select></label>
+          <label>API 密钥<input name="secret" type="password" autocomplete="off" spellcheck="false"></label>
         </div>
         <fieldset class="wp-reason"><legend>推理档位</legend><div class="wp-levels"></div><p class="wp-level-help" role="status"></p></fieldset>
         <p id="workspace-provider-status" role="status"></p>
@@ -10681,11 +10547,7 @@ function renderAskCard(a) {
       </form>`;
     const trigger = document.activeElement;
     const form = dialog.querySelector('form');
-    const {model, secret, custom_model: customModel, custom_url: customUrl} = form.elements;
-    const customBoxes = [...dialog.querySelectorAll('.wp-custom-model')];
-    const showCustom = visible => { for (const box of customBoxes) box.hidden = !visible; customUrl.disabled = !visible; };
-    const modelSearch = dialog.querySelector('.wp-search');
-    const modelList = dialog.querySelector('.wp-model-list');
+    const {model, secret} = form.elements;
     const status = dialog.querySelector('#workspace-provider-status');
     const levelsBox = dialog.querySelector('.wp-levels');
     const levelsHelp = dialog.querySelector('.wp-level-help');
@@ -10723,7 +10585,6 @@ function renderAskCard(a) {
     model.addEventListener('change', () => {
       effort = '';
       effortChanged = true;
-      showCustom(model.value === '__custom__');
       renderEffort();
     });
     const names = {anthropic: 'Claude · Anthropic', openai: 'GPT · OpenAI'};
@@ -10753,85 +10614,15 @@ function renderAskCard(a) {
       optionsBox.appendChild(option);
     }
     const submit = form.querySelector('[type="submit"]');
-    const filterModels = () => {
-      const query = modelSearch.value.trim().toLowerCase();
-      let matched = 0;
-      for (const row of modelList.querySelectorAll('.wp-model-option')) {
-        row.hidden = !!query && row.dataset.value !== '__custom__' && !row.dataset.search.includes(query);
-        matched += Number(!row.hidden && row.dataset.value !== '__custom__');
-      }
-      const empty = modelList.querySelector('.wp-no-match');
-      if (empty) empty.hidden = !query || matched > 0;
-    };
-    modelSearch.addEventListener('input', filterModels);
-    const drawModelList = (entry) => {
-      if (!modelList) return;
-      modelList.replaceChildren();
-      const models = ((entry && entry.models) || []).map(item => typeof item === 'string' ? {id: item} : item);
-      const addRow = (id, label, tags, meta, selected, custom = false) => {
-        const row = el('button', 'wp-model-option' + (selected ? ' on' : '') + (custom ? ' wp-model-custom' : ''));
-        row.type = 'button';
-        row.setAttribute('aria-pressed', String(selected));
-        row.dataset.value = id;
-        row.dataset.search = `${label} ${id}`.toLowerCase();
-        const mark = providerMark(entry?.id || 'custom', label || id);
-        mark.classList.replace('wp-provider-mark', 'wp-model-mark');
-        row.append(mark);
-        const name = el('span', 'wp-model-name', label || id || '跟随供应商推荐');
-        if (id && id !== '__custom__' && label && label !== id) name.append(el('small', 'wp-model-sub', id));
-        row.append(name);
-        if (tags.length) {
-          const box = el('span', 'wp-model-tags');
-          for (const tag of tags) box.append(el('span', 'wp-model-tag', tag));
-          row.append(box);
-        }
-        row.append(el('span', 'wp-model-meta', meta || ''));
-        row.append(el('span', 'wp-model-check', selected ? '✓' : ''));
-        row.onclick = () => {
-          if (model.value !== id) {
-            model.value = id;
-            model.dispatchEvent(new Event('change', {bubbles: true}));
-          }
-          for (const option of modelList.querySelectorAll('.wp-model-option')) {
-            const active = option === row;
-            option.classList.toggle('on', active);
-            option.setAttribute('aria-pressed', String(active));
-            option.querySelector('.wp-model-check').textContent = active ? '✓' : '';
-          }
-          if (id === '__custom__') customModel.focus();
-        };
-        modelList.append(row);
-      };
-      addRow('', '跟随供应商推荐', ['默认'], '', model.value === '');
-      for (const m of models) {
-        const tags = [];
-        if (m.recommended) tags.push('推荐');
-        if (m.vision) tags.push('视觉');
-        if (Number(m.context_window || 0) >= 1_000_000) tags.push('1M');
-        if (tags.length > 2) tags.length = 2;
-        addRow(m.id, m.label || m.id, tags, m.context_window ? fmtCtx(m.context_window) : '',
-          model.value === m.id);
-      }
-      if (model.value && model.value !== '__custom__' && !models.some(m => m.id === model.value)) {
-        addRow(model.value, model.value, ['自定义'], '', true, true);
-      }
-      addRow('__custom__', '配置自定义模型', [], '', model.value === '__custom__', true);
-      modelList.append(el('p', 'wp-no-match', '没有匹配的模型，清空搜索可查看全部。'));
-      filterModels();
-    };
-
     const refreshChoices = () => {
       const entry = selected;
       submit.disabled = !entry;
-      model.disabled = secret.disabled = customModel.disabled = !entry;
+      model.disabled = secret.disabled = !entry;
       model.replaceChildren(new Option('跟随供应商推荐', ''));
-      modelSearch.value = '';
       secret.value = '';
       secret.placeholder = '留空使用已保存的密钥';
       effort = entry?.id === current.provider && !effortChanged ? String(current.reasoning_effort || '').toLowerCase() : '';
       if (!entry) {
-        showCustom(false);
-        if (modelList) modelList.replaceChildren();
         renderEffort();
         status.textContent = '环境变量指定的供应商不在列表中，当前不可切换。';
         return;
@@ -10840,36 +10631,25 @@ function renderAskCard(a) {
         const id = typeof item === 'string' ? item : item.id;
         if (id) model.add(new Option(item.label || id, id));
       }
-      model.add(new Option('自定义模型…', '__custom__'));
-      const savedCustom = entry.id === current.provider && current.model &&
-        !(entry.models || []).some(item => (typeof item === 'string' ? item : item.id) === current.model);
-      if (entry.id === current.provider && current.model) model.value = savedCustom ? '__custom__' : current.model;
-      customModel.value = savedCustom ? current.model : '';
-      customUrl.value = entry.id === current.provider ? (current.base_url || '') : '';
-      showCustom(model.value === '__custom__');
-      drawModelList(entry);
+      if (entry.id === current.provider && current.model) {
+        if (![...model.options].some(item => item.value === current.model)) model.add(new Option(current.model, current.model));
+        model.value = current.model;
+      }
       renderEffort();
       status.textContent = locked ? '模型供应商由环境变量指定。' : '首次连接时，请填写所选供应商的 API 密钥。';
     };
     form.onsubmit = async event => {
       event.preventDefault();
       if (!selected || submit.disabled) return;
-      const customId = customModel.value.trim();
-      if (model.value === '__custom__' && !customId) {
-        status.textContent = '请填写自定义模型 ID。';
-        customModel.focus();
-        return;
-      }
-      const data = {provider: selected.id, model: model.value === '__custom__' ? customId : model.value};
+      const data = {provider: selected.id, model: model.value};
       if (effortChanged || effortSupported) data.reasoning_effort = effort;
       if (secret.value.trim()) {
         data.api_key = secret.value.trim();
-        if (alias(selected.id) && model.value !== '__custom__') {
+        if (alias(selected.id)) {
           data.base_url = '';
           data.protocol = '';
         }
       }
-      if (model.value === '__custom__') data.base_url = customUrl.value.trim();
       submit.disabled = true;
       status.textContent = '正在保存…';
       try {
@@ -11052,8 +10832,6 @@ const EFF_DESC = [
   '只给支持的模型；否则等同高',
 ];
     let curModel = ai.model || '';
-    let curBaseUrl = String(ai.base_url || '');
-    let customMode = false;
     let curEff = String(ai.reasoning_effort || '').toLowerCase();
 
     function render() {
@@ -11140,8 +10918,6 @@ const EFF_DESC = [
           if (x.id === curProvider) return;
           curProvider = x.id;
           curModel = '';
-          curBaseUrl = '';
-          customMode = false;
           render();
         };
         pRow.appendChild(b);
@@ -11152,116 +10928,14 @@ const EFF_DESC = [
       head.textContent = (prov ? prov.label : '') + ' · 模型';
       lst.appendChild(head);
       const it0 = el('div', 'mpop-item' + (!curModel ? ' on' : ''));
-      it0.append(providerMark(prov?.id || 'ai', 'AI'));
-      it0.append(el('span', 'mi-name', '跟随默认推荐'));
-      const it0Tags = el('span', 'mi-tags');
-      it0Tags.append(el('span', 'mpop-tag', '默认'));
-      it0.append(it0Tags, el('span', 'mi-meta', ''), el('span', 'mi-check', ''));
-      it0.onclick = () => { curModel = ''; curBaseUrl = ''; customMode = false; render(); };
+      it0.textContent = '（跟随默认推荐）';
+      it0.onclick = () => { curModel = ''; render(); };
       lst.appendChild(it0);
-
-      const checkSvg = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">'
-        + '<path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const modelRow = (id, label, tags, meta, selected, extra = '') => {
-        const row = el('div', 'mpop-item' + (selected ? ' on' : '') + (extra ? ' ' + extra : ''));
-        row.append(providerMark(prov?.id || 'ai', label || id));
-        row.append(el('span', 'mi-name', label || id));
-        if (tags.length) {
-          const box = el('span', 'mi-tags');
-          for (const tag of tags) box.append(el('span', 'mpop-tag' + (tag.cls ? ' ' + tag.cls : ''), tag.text));
-          row.append(box);
-        }
-        row.append(el('span', 'mi-meta', meta || ''));
-        const check = el('span', 'mi-check');
-        if (selected) check.innerHTML = checkSvg;
-        row.append(check);
-        return row;
-      };
       for (const m of ms) {
-        const tags = [];
-        if (m.recommended) tags.push({text: '推荐'});
-        if (m.vision) tags.push({text: '视觉'});
-        if (Number(m.context_window || 0) >= 1_000_000) tags.push({text: '1M'});
-        if (tags.length > 2) tags.length = 2;
-        const row = modelRow(
-          m.id,
-          m.label || m.id,
-          tags,
-          m.context_window ? fmtCtx(m.context_window) : '',
-          m.id === curModel,
-        );
-        row.onclick = () => {
-          curModel = m.id;
-          curBaseUrl = '';
-          customMode = false;
-          render();
-        };
-        lst.appendChild(row);
-      }
-
-      if (curModel && !ms.some(m => m.id === curModel)) {
-        const row = modelRow(curModel, curModel, [{text: '自定义', cls: 'hot'}], '', true);
-        row.onclick = () => { customMode = false; render(); };
-        lst.appendChild(row);
-      }
-
-      const customRow = el('div', 'mpop-item mpop-custom' + (customMode ? ' on' : ''));
-      customRow.setAttribute('role', 'button');
-      customRow.setAttribute('tabindex', '0');
-      customRow.append(providerMark('custom', '自'), el('span', 'mi-name', '配置自定义模型'),
-        el('span', 'mi-meta', ''));
-      const openCustom = () => { customMode = true; render(); };
-      customRow.onclick = openCustom;
-      customRow.onkeydown = event => {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openCustom(); }
-      };
-      lst.appendChild(customRow);
-
-      if (customMode) {
-        const detail = p.querySelector('.mpop-detail');
-        detail.replaceChildren();
-        detail.append(el('h5', null, '配置自定义模型'));
-        const form = el('div', 'mpop-custom-form');
-        const idLabel = el('label');
-        idLabel.append(document.createTextNode('模型 ID'));
-        const idInput = el('input');
-        idInput.placeholder = '例如 deepseek-v4-pro';
-        idInput.value = curModel;
-        idLabel.append(idInput);
-        const baseLabel = el('label');
-        baseLabel.append(document.createTextNode('接口地址（可选）'));
-        const baseInput = el('input');
-        baseInput.placeholder = '留空使用供应商默认地址';
-        baseInput.value = curBaseUrl;
-        baseLabel.append(baseInput);
-        const hint = el('div', 'mpop-kv');
-        hint.style.margin = '0';
-        hint.textContent = '模型 ID 会原样发给「' + (prov?.label || curProvider) + '」。'
-          + '接口地址只在这个模型需要单独网关时填写。';
-        const err = el('div', 'mpop-kv');
-        err.style.cssText = 'margin:0;color:var(--xb-alias-state-error-primary)';
-        const actions = el('div', 'actions');
-        const use = el('button', 'btn p', '使用此模型');
-        use.type = 'button';
-        use.onclick = () => {
-          const id = idInput.value.trim();
-          if (!id) {
-            err.textContent = '模型 ID 不能为空。';
-            idInput.focus();
-            return;
-          }
-          curModel = id;
-          curBaseUrl = baseInput.value.trim();
-          customMode = false;
-          render();
-        };
-        const cancel = el('button', 'btn s', '取消');
-        cancel.type = 'button';
-        cancel.onclick = () => { customMode = false; render(); };
-        actions.append(cancel, use);
-        form.append(idLabel, baseLabel, hint, err);
-        detail.append(form, actions);
-        return;
+        const it = el('div', 'mpop-item' + (m.id === curModel ? ' on' : ''));
+        it.textContent = m.id + (m.recommended ? '　· 推荐' : '');
+        it.onclick = () => { curModel = m.id; render(); };
+        lst.appendChild(it);
       }
 
       // 思考强度：行式（点击展开档位 + 滑块，参照图样式）
@@ -11378,7 +11052,6 @@ const EFF_DESC = [
             protocol: curProto,
           },
         };
-        if (curBaseUrl) payload.ai.base_url = curBaseUrl;
         try {
           const r = await (await fetch('/api/settings', {
             method: 'POST',
@@ -11525,57 +11198,10 @@ const EFF_DESC = [
     }
     renderContextPop();
     p.classList.add('open');
-    $('plan-pop-root')?.classList.remove('open');
     // 顶部右侧固定弹出（不跟侧栏底部锚点走）
     p.style.left = 'auto';
     p.style.right = '12px';
     p.style.top = '52px';
-  }
-
-  function openPlanPop() {
-    let p = $('plan-pop-root');
-    if (!p) {
-      p = el('div', 'cpop'); p.id = 'plan-pop-root';
-      document.body.appendChild(p);
-      document.addEventListener('click', ev => {
-        if (!ev.target.closest('#plan-pop-root') && !ev.target.closest('#plan-gauge')) {
-          p.classList.remove('open');
-        }
-      }, true);
-      window.addEventListener('blur', () => p.classList.remove('open'));
-      window.addEventListener('resize', () => p.classList.remove('open'));
-    }
-    renderPlanPop();
-    p.classList.add('open');
-    $('cpop-root')?.classList.remove('open');
-    p.style.left = 'auto';
-    p.style.right = '12px';
-    p.style.top = '52px';
-  }
-
-  function renderPlanPop() {
-    const p = $('plan-pop-root');
-    if (!p) return;
-    const plan = (ST.settings || {}).plan || {};
-    const used = Number(window.__usageTotal || 0);
-    const quota = Number(plan.monthly_tokens || 0);
-    const left = Math.max(0, quota - used);
-    const pct = quota > 0 ? Math.min(100, used / quota * 100) : 0;
-    const color = pct >= 90 ? 'var(--xb-alias-state-error-primary)'
-      : pct >= 70 ? 'var(--xb-alias-state-warn-primary)' : 'var(--xb-alias-state-business-primary)';
-    p.innerHTML =
-      '<div class="cpop-head"><b>Token Plan</b><button class="x" title="关闭">&times;</button></div>'
-      + (quota > 0
-        ? `<div class="cpop-big">${fmtNum(left)}<span>剩余 tokens · 已用 ${fmtNum(used)} / ${fmtNum(quota)}</span></div>`
-        : `<div class="cpop-big">未配置套餐<span>本机累计 ${fmtNum(used)} tokens</span></div>`)
-      + `<div class="cpop-bar"><i style="width:${pct}%;background:${color}"></i></div>`
-      + `<div class="cpop-row"><span class="dot" style="background:${color}"></span>套餐额度<b>${quota ? fmtNum(quota) : '—'}</b></div>`
-      + `<div class="cpop-row"><span class="dot" style="background:var(--xb-alias-label-quaternary)"></span>已用<b>${fmtNum(used)}</b></div>`
-      + `<div class="cpop-row"><span class="dot" style="background:var(--xb-alias-label-quaternary)"></span>剩余<b>${quota ? fmtNum(left) : '—'}</b></div>`
-      + '<div class="cpop-foot">这是本机按 token 累计的套餐用量，不是供应商账户余额。'
-      + (quota ? '' : '在 配置/配置.yaml 的 plan 段填 monthly_tokens 后显示进度。')
-      + '</div>';
-    p.querySelector('.x').onclick = () => p.classList.remove('open');
   }
 
   function renderContextPop() {
@@ -11626,7 +11252,6 @@ const EFF_DESC = [
   }
 
   /* ---------------------------------------------------- 设置（居中大弹窗） */
-  $('foot-settings')?.addEventListener('click', () => openSettingsModal());
   function openSettingsModal() {
     let mask = $('modal-root');
     if (!mask) {
@@ -11953,27 +11578,12 @@ const EFF_DESC = [
   }
 
   function bindGlobalCtx() {
-    const openContext = e => {
-      const target = e.target instanceof Element ? e.target : e.target?.parentElement;
-      if (!target || target.closest('textarea,input,select,[contenteditable],.ctxmenu')) return;
-      const anchor = target.getBoundingClientRect();
-      const x = e.clientX || anchor.left + 8, y = e.clientY || anchor.bottom;
-      const forumItem = target.closest('.forum-room');
-      if (forumItem) {
-        e.preventDefault();
-        return ctxMenu([
-          { label: '打开讨论', icon: CTX_ICO.open, run: () => forumItem.click() },
-          { label: '复制议题', icon: CTX_ICO.copy, run: () => copyText(forumItem.querySelector('b')?.textContent || '') },
-        ], x, y);
-      }
-      const minutes = target.closest('#forum-detail')?.querySelector('[data-forum-minutes]');
-      if (minutes) {
-        e.preventDefault();
-        return ctxMenu([{ label: '导出会议纪要', icon: CTX_ICO.doc, run: () => minutes.click() }], x, y);
-      }
+    document.addEventListener('contextmenu', e => {
+      // 输入框与弹窗内：保留浏览器原生（粘贴 / 全选）
+      if (e.target.closest('textarea,input,.modal-card,.ctxmenu')) return;
 
-      // 文件卡片优先于外层消息。
-      const entry = target.closest('.file') ? null : target.closest('.entry');
+      // 1) 消息条目
+      const entry = e.target.closest('.entry');
       if (entry) {
         e.preventDefault();
         const raw = entry.dataset.raw
@@ -12057,16 +11667,11 @@ const EFF_DESC = [
             } }, 
         ], e.clientX, e.clientY);
       }
-    };
-    document.addEventListener('contextmenu', openContext, true);
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') $('ctx-root')?.classList.remove('open');
-      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) openContext(e);
     });
   }
   bindGlobalCtx();
 
-  /* 左上角「Agent Team」是回到对话的入口，不是装饰。
+  /* 左上角「AgentTeam」是回到对话的入口，不是装饰。
      它一直带着 title="回到对话"，但从来没有 onclick —— 点下去毫无反应，
      属于「看得见、点不动」那一类。绑在最外层，侧栏重绘也不会丢。 */
   (function bindBrandHome() {
@@ -12631,7 +12236,7 @@ const EFF_DESC = [
 
     // ---- 开机自动启动
     const rAuto = mkRow('开机自动启动',
-      '开机后自动运行 Agent Team。开启后每次登录 Windows 都会自己起来。');
+      '开机后自动运行AgentTeam。开启后每次登录 Windows 都会自己起来。');
     const autoSw = el('div', 'eff-seg');
     const autoBtns = [
       { t: '开启', on: true }, { t: '关闭', on: false },
@@ -12841,7 +12446,7 @@ const EFF_DESC = [
       + '团队说明：均为学生，是一支年轻高效的团队。<br>'
       + '意见反馈或合作：<b><a href="https://github.com/bo117/AgentTeam/issues" target="_blank" rel="noreferrer" style="color:var(--accent)">GitHub Issues</a></b>　·　版本：<b>' + esc(($('ver') || {}).textContent || '—') + '</b><br>'
       + '微信消息通道：OpenClaw 官方通道 —— 扫码绑定在「微信」面板里，'
-      + '通道由桌面「Agent Team」图标启动与管理。';
+      + '通道由桌面「AgentTeam」图标启动与管理。';
     secAbout.appendChild(about);
     if (!onlySec) root.appendChild(secAbout);
 
@@ -13371,7 +12976,7 @@ const EFF_DESC = [
     if (s.status === 'confirmed') {
       if (s.gateway === 'restarting') text += ' 消息通道正在重启，约 1-2 分钟后可收发消息。';
       else if (s.gateway === 'ready') text += ' 消息通道已就绪。';
-      else if (s.gateway === 'failed') text += ' 消息通道没重启成功 —— 重新双击桌面「Agent Team」即可。';
+      else if (s.gateway === 'failed') text += ' 消息通道没重启成功 —— 重新双击桌面「AgentTeam」即可。';
     } else if (s.status === 'idle' && linked) {
       text = '已连接微信（' + s.account_id + '）。想换绑另一个微信，点「重新扫码」。';
     } else if (s.status === 'idle' && !linked) {
@@ -14312,7 +13917,7 @@ const EFF_DESC = [
 
       const head = el('div');
       head.innerHTML = '<h5 style="font-size:13px;margin:0 0 6px">不用装 Node 的连接：邮箱</h5>'
-        + '<p class="tip" style="margin:0 0 10px">用Agent Team自带的 IMAP/SMTP 客户端直连邮件服务器，'
+        + '<p class="tip" style="margin:0 0 10px">用AgentTeam自带的 IMAP/SMTP 客户端直连邮件服务器，'
         + '不起子进程、不下载 npm 包。读邮件随时可以；'
         + '<b>发每一封都要在这里点一下确认</b> —— 那个确认动作模型没有路径可以替你做。</p>';
       host.appendChild(head);
@@ -14701,14 +14306,13 @@ const EFF_DESC = [
         + '把那一行去掉或改成别的值，重启程序后再进这个页面。');
       return;
     }
-    window.__forumCat = { speakers: d.speakers || [], models: d.models || [], budget: d.budget || 0 };
+    window.__forumCat = { speakers: d.speakers || [], budget: d.budget || 0 };
     forumHost.innerHTML = `
       <div class="forum-shell">
         <div class="forum-topbar">
           <p class="forum-purpose">讨论方案，不执行任务</p>
           <div class="forum-controls">
             <button class="btn s" type="button" id="forum-history-toggle" aria-controls="forum-history" aria-expanded="false">讨论记录</button>
-            <button class="btn s" type="button" id="forum-agentbus">跨设备临时群</button>
             <button class="btn s" type="button" id="forum-new-room">讨论设置</button>
             <button class="btn p" type="button" id="forum-reset-room">新议题</button>
           </div>
@@ -14762,117 +14366,6 @@ const EFF_DESC = [
       history.focus();
     });
     workspace.addEventListener('forum-room-changed', () => { showHistory(false); loadDraft(); quick.focus(); });
-  function openAgentBus() {
-    const dialog = el('dialog');
-    dialog.id = 'agentbus-dialog';
-    dialog.setAttribute('aria-label', '跨设备临时群');
-    const header = el('header', 'ab-row');
-    const body = el('section');
-    const status = el('p'); status.setAttribute('role', 'status');
-    const tokenBox = el('section'); tokenBox.hidden = true;
-    const label = el('label', null, '24 小时内有效，仅限本群。请私下发送给受邀智能体。');
-    const token = el('input'); token.readOnly = true; token.setAttribute('aria-label', '邀请凭据');
-    label.append(token); tokenBox.append(label);
-    const request = (action, data = {}) => api('/api/agentbus/host', {method:'POST', body:{...data, action}});
-    let groupId = '', busy = false;
-    const names = {open:'未启动', running:'流转中', waiting_approval:'待人工确认', complete:'已完成', closed:'已结束'};
-    const reasons = {timeout:'已超时', stopped_by_host:'主持人终止', retry_limit:'领取重试用尽', incomplete_step:'节点未完成', assignee_unavailable:'负责人不可用', rejected:'人工拒绝'};
-    const run = async fn => {
-      if (busy) return;
-      busy = true; status.textContent = '';
-      try { await fn(); } catch (err) { status.textContent = err.message || '操作失败'; }
-      finally { busy = false; }
-    };
-    const button = (text, fn, primary = false) => {
-      const b = el('button', `btn ${primary ? 'p' : 's'}`, text);
-      b.type = 'button'; b.onclick = () => void run(fn); return b;
-    };
-    const field = (title, max, multiline = false) => {
-      const wrap = el('label', null, title);
-      const input = el(multiline ? 'textarea' : 'input'); input.maxLength = max;
-      wrap.append(input); return [wrap,input];
-    };
-    const change = async (action, data = {}) => {
-      const r = await request(action, {group_id:groupId,...data});
-      if (r.group) draw(r.group);
-      if (r.token) { tokenBox.hidden = false; token.value = r.token; token.select(); }
-    };
-    const drawList = async () => {
-      const result = await request('list');
-      if (!dialog.open) return;
-      groupId = ''; token.value = ''; tokenBox.hidden = true;
-      const [t, title] = field('群名称', 120), [q, topic] = field('任务议题', 2000, true);
-      body.replaceChildren(t, q, button('建立临时群', async () => draw((await request('create', {title:title.value, topic:topic.value})).group), true));
-      body.append(el('h3', null, '我的协作群'));
-      for (const g of result.groups) body.append(button(`${g.title} · ${names[g.status]}`, async () => draw((await request('detail', {group_id:g.id})).group)));
-    };
-    function draw(g) {
-      if (!dialog.open) return;
-      if (groupId !== g.id) { token.value = ''; tokenBox.hidden = true; }
-      groupId = g.id;
-      const open = g.status === 'open', active = open || g.status === 'running' || g.status === 'waiting_approval';
-      body.replaceChildren(el('h3', null, g.title), el('p', 'ab-text', g.topic),
-        el('p', null, `${names[g.status]} · ${g.round}/${g.rounds} 节点${reasons[g.end_reason] ? ' · ' + reasons[g.end_reason] : ''}`));
-      if (active) {
-        const [n, name] = field('智能体名称',120), [p, platform] = field('设备或平台',80);
-        const invite = el('div','ab-row');
-        invite.append(n,p,button('生成邀请凭据', () => change('invite',{name:name.value, platform:platform.value}))); body.append(invite);
-      }
-      for (const a of Object.values(g.members)) {
-        const row = el('div','ab-row');
-        row.append(el('span',null, `${a.name} · ${a.platform} · ${a.revoked ? '已撤销' : a.expires * 1000 <= Date.now() ? '已过期' : a.last_seen ? '已接入' : '未接入'}`));
-        if (active && !a.revoked) row.append(button('撤销邀请', async () => { token.value = ''; tokenBox.hidden = true; await change('revoke',{agent_id:a.id}); }));
-        body.append(row);
-      }
-      if (open) {
-        const steps = el('div');
-        const add = (step = {}) => {
-          if (steps.children.length >= 5) { status.textContent = '最多 5 个节点'; return; }
-          const row = el('div','ab-step');
-          const [w, name] = field('节点名称',80); name.value = step.name || '';
-          row.append(w); row.read = () => ({name:name.value, agents:[...row.querySelectorAll(':checked')].map(x => x.value)});
-          for (const a of Object.values(g.members).filter(a => !a.revoked && a.expires * 1000 > Date.now())) {
-            const l = el('label','ab-check'); const cb = el('input'); cb.type = 'checkbox'; cb.value = a.id;
-            cb.checked = !!step.agents?.includes(a.id); l.append(cb, document.createTextNode(a.name)); row.append(l);
-          }
-          row.append(button('移除此节点', () => row.remove())); steps.append(row);
-        };
-        for (const step of g.steps.length ? g.steps : [{name:'分析'},{name:'复核'},{name:'汇总交付'}]) add(step);
-        const [m, minutes] = field('全流程时限（分钟）',3); minutes.type = 'number'; minutes.min = 1; minutes.max = 120; minutes.value = g.timeout_minutes || 30;
-        const gate = el('label','ab-check'); const approval = el('input'); approval.type = 'checkbox'; approval.checked = !!g.approval;
-        gate.append(approval, document.createTextNode('最后由主持人确认'));
-        body.append(el('h3',null,'工作流节点'), el('p',null,'从上到下交接，最后一个节点只选择一位收尾智能体。'),steps,button('添加节点', () => add()),m,gate,
-          button('保存并启动', async () => {
-            await request('configure',{group_id:g.id, steps:[...steps.children].map(x => x.read()), timeout_minutes:Number(minutes.value), approval:approval.checked});
-            await change('start');
-          },true));
-      } else {
-        const table = el('ol');
-        for (const [i, step] of g.steps.entries()) {
-          const tasks = g.tasks.filter(t => t.round === i + 1);
-          table.append(el('li',null,`${step.name} · ${step.agents.map(id => g.members[id]?.name || id).join('、')} · ${tasks.filter(t => t.status === 'done').length}/${step.agents.length} 已提交`));
-        }
-        body.append(table);
-      }
-      if (g.result) body.append(el('h3',null,'最终产物'), el('p','ab-text',g.result));
-      if (g.status === 'waiting_approval') body.append(button('确认完成', () => change('approve',{approved:true}),true),button('拒绝并结束', () => change('approve',{approved:false})));
-      if (active) {
-        const [w,message] = field('补充说明（交给下一节点）',8000,true);
-        body.append(w,button('发送说明', () => change('message',{text:message.value})),button('终止流程', () => { if (confirm('终止后不再下发任务，是否继续？')) return change('close'); }));
-      } else body.append(button('删除群记录', async () => { if (confirm('永久删除这一个群及其记录？')) { await change('delete'); await drawList(); } }));
-      if (g.messages.length) {
-        const history = el('details'); history.append(el('summary',null,`过程记录（${g.messages.length} 条）`));
-        for (const message of g.messages) history.append(el('p','ab-text',`${message.sender}：${message.text}`));
-        body.append(history);
-      }
-    }
-    header.append(el('h2',null,'跨设备临时群'),button('群列表',drawList),button('刷新',() => groupId ? change('detail') : drawList()),button('关闭',() => dialog.close()));
-    dialog.append(header,status,tokenBox,body);
-    document.body.append(dialog); dialog.addEventListener('close', () => dialog.remove(), {once:true});
-    dialog.showModal(); void run(drawList);
-  }
-
-    $('forum-agentbus').onclick = openAgentBus;
     $('forum-new-room').onclick = () => openForumComposer(d, forumRoom ? '' : quick.value);
     $('forum-reset-room').onclick = () => {
       forumRoom = ''; forumSig = ''; window.__forumRoomAlive = false;
@@ -14957,9 +14450,7 @@ const EFF_DESC = [
   function forumNewForm(d, host) {
     const c = el('div', 'forum-form');
     c.innerHTML = '<div class="forum-form-section"><label for="fm-topic">讨论议题</label>'
-      + '<textarea id="fm-topic" rows="3" placeholder="例：这份季度汇报怎么写才能让老板当场拍板？"></textarea></div>'
-      + '<div class="forum-form-section"><label for="fm-background">背景资料 <span>可选；会发送给参会模型</span></label>'
-      + '<textarea id="fm-background" rows="4" maxlength="12000" placeholder="粘贴业务背景、已有结论或需要参考的文本"></textarea></div>';
+      + '<textarea id="fm-topic" rows="3" placeholder="例：这份季度汇报怎么写才能让老板当场拍板？"></textarea></div>';
     const grid = el('div', 'forum-form-grid');
     grid.innerHTML = '<div class="forum-form-section"><label for="fm-cons">约束 <span>可不填</span></label>'
       + '<input class="input" id="fm-cons" placeholder="预算、时间、不能用什么"></div>'
@@ -14968,17 +14459,6 @@ const EFF_DESC = [
     c.appendChild(grid);
 
     const people = d.speakers || [];
-    const modelSelect = (label, placeholder) => {
-      const select = el('select', 'input');
-      select.setAttribute('aria-label', label);
-      select.add(new Option(placeholder, ''));
-      for (const m of d.models || []) {
-        const option = new Option(`${m.label} · ${m.model}${m.has_key ? '' : '（连接未配置）'}`, m.write_as);
-        option.disabled = !m.has_key;
-        select.add(option);
-      }
-      return select;
-    };
     const pickBox = el('div', 'forum-form-section');
     pickBox.innerHTML = '<label>参会员工 <span>不选则默认六位板块负责人</span></label><div class="forum-person-picker" id="fm-pick"></div>';
     for (const p of people) {
@@ -14986,40 +14466,16 @@ const EFF_DESC = [
       b.type = 'button';
       b.textContent = p.who + (p.board ? ' · 板块' : '');
       b.title = p.role || '';
-      b.dataset.who = p.id || p.who;
-      const model = modelSelect(`${p.who} 使用的模型`, '当前模型');
-      model.hidden = true;
+      b.dataset.who = p.who;
       b.onclick = () => {
         const on = b.dataset.on === '1';
         b.dataset.on = on ? '' : '1';
-        model.hidden = on;
         b.classList.toggle('on', !on);
         forumCountPick();
       };
-      const entry = el('div');
-      entry.append(b, model);
-      pickBox.querySelector('#fm-pick').appendChild(entry);
+      pickBox.querySelector('#fm-pick').appendChild(b);
     }
     c.appendChild(pickBox);
-    const models = el('div', 'forum-form-section');
-    models.append(el('label', '', '独立模型发言人（无需选择员工）'));
-    const modelRows = el('div');
-    modelRows.id = 'fm-model-rows';
-    const addModel = el('button', 'btn s', '添加模型发言人');
-    addModel.type = 'button';
-    addModel.onclick = () => {
-      if (modelRows.children.length >= 8) return;
-      const row = el('div');
-      const select = modelSelect('独立模型发言人', '请选择模型');
-      select.onchange = forumCountPick;
-      const remove = el('button', 'btn s', '移除');
-      remove.type = 'button';
-      remove.onclick = () => { row.remove(); forumCountPick(); };
-      row.append(select, remove);
-      modelRows.append(row);
-    };
-    models.append(modelRows, addModel);
-    c.appendChild(models);
 
     const extraWrap = el('div', 'forum-form-section');
     extraWrap.innerHTML = '<label for="fm-extra">额外发言人 <span>模型名，或 员工名|模型</span></label>'
@@ -15054,10 +14510,7 @@ const EFF_DESC = [
   function forumPeople() {
     const out = [];
     document.querySelectorAll('#fm-pick button').forEach(b => {
-      if (b.dataset.on === '1') out.push({ who: b.dataset.who, model: b.parentElement.querySelector('select').value });
-    });
-    document.querySelectorAll('#fm-model-rows select').forEach(s => {
-      if (s.value) out.push({ who: '@model', model: s.value });
+      if (b.dataset.on === '1') out.push({ who: b.dataset.who });
     });
     const extra = $('fm-extra');
     for (const raw of String(extra ? extra.value : '').split(',')) {
@@ -15123,7 +14576,6 @@ const EFF_DESC = [
       const done = quickTopic == null ? $('fm-done') : null;
       const d = await forumPost('start', {
         uid: UID, topic,
-        background: quickTopic == null ? $('fm-background')?.value || '' : '',
         constraints: String(cons ? cons.value : '').trim(),
         done_when: String(done ? done.value : '').trim(),
         participants: people.list, rounds: Number(rounds) || 2,
@@ -15168,7 +14620,7 @@ const EFF_DESC = [
   function drawForumRooms(d) {
     const box = $('forum-list');
     if (!box) return;
-    if (d.speakers) window.__forumCat = { speakers: d.speakers, models: d.models || [], budget: d.budget || 0 };
+    if (d.speakers) window.__forumCat = { speakers: d.speakers, budget: d.budget || 0 };
     const rooms = (d.rooms || []).slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     const count = $('forum-room-count');
     if (count) count.textContent = String(rooms.length);
@@ -15199,19 +14651,6 @@ const EFF_DESC = [
     }
   }
 
-  function exportForumMinutes(room) {
-    const lines = ['会议纪要', `议题：${room.topic || ''}`, `讨论编号：${room.id}`, '',
-      '背景资料：', room.background || '未提供', '', '讨论记录：', room.text || room.summary || '暂无记录'];
-    const url = URL.createObjectURL(new Blob(['\ufeff', lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
-    const link = el('a');
-    link.href = url;
-    link.download = `会议纪要-${room.id}.txt`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-  }
-
   async function drawForumDetail(id) {
     const box = $('forum-detail');
     if (!box) return;
@@ -15232,7 +14671,7 @@ const EFF_DESC = [
     }
     const room = d.room;
     window.__forumRoomAlive = !!room.alive;
-    const sig = JSON.stringify([id, room.status, room.alive, room.rounds, room.verdict, room.notes, room.reason, room.handoff_recorded]);
+    const sig = JSON.stringify([id, room.status, room.alive, room.rounds, room.verdict, room.notes, room.reason]);
     if (sig === forumSig) return;
     forumSig = sig;
     updateForumQuick(room);
@@ -15247,11 +14686,6 @@ const EFF_DESC = [
       + (room.done_when ? `<span>标准：${clip(room.done_when, 80)}</span>` : '') + `</div></div>
       <span class="forum-status ${gone ? 'bad' : st[1]}">${esc(gone ? '上次运行中断' : st[0])}</span>
     </div><div class="forum-thread"></div>`;
-    const minutes = el('button', 'btn s', '导出会议纪要');
-    minutes.type = 'button';
-    minutes.dataset.forumMinutes = '';
-    minutes.onclick = () => exportForumMinutes(room);
-    box.querySelector('.forum-detail-head').append(minutes);
     const thread = box.querySelector('.forum-thread');
     const topic = el('div', 'forum-message'); topic.textContent = room.topic;
     thread.append(topic);
@@ -15296,50 +14730,7 @@ const EFF_DESC = [
           prefill(handoff);
           storeRestoredDraft();
         };
-        const run = el('button', 'btn p', '应用并开始执行');
-        run.type = 'button';
-        run.disabled = room.handoff_recorded === true;
-        if (run.disabled) run.textContent = '已记录执行交接';
-        run.onclick = async () => {
-          if (!alive || ws?.readyState !== 1 || activeTurn || queuePaused) {
-            forumTip('请等当前会话空闲并连接服务后再提交。'); return;
-          }
-          if (!ACTIVE_SESSION_ID) { forumTip('请先在主对话创建一个普通会话。'); return; }
-          const turn = { id: 'forum-' + room.id, session_id: ACTIVE_SESSION_ID, submissionEvents: [] };
-          activeTurn = turn;
-          run.disabled = true;
-          try {
-            const result = await forumPost('execute', { room_id: room.id, session_id: turn.session_id });
-            if (!result.ok || result.turn_id !== turn.id) throw new Error(result.detail || result.error || '未收到提交回执');
-            if (activeTurn !== turn) return;
-            if (turn.session_id === ACTIVE_SESSION_ID) {
-              switchView('chat');
-              add(result.text, 'me', '我');
-              addSys('决议已提交给数字员工协调会话，等待实际派发与执行回执。');
-              showPending();
-            }
-            const early = turn.submissionEvents;
-            delete turn.submissionEvents;
-            for (const message of early) receiveTurnMessage(message);
-          } catch (e) {
-            if (activeTurn === turn) activeTurn = null;
-            forumTip(String(e.message || e));
-            run.disabled = false;
-            flushQueue();
-          }
-        };
-        const exportToFeishu = el('button', 'btn s', '写入飞书多维表格');
-        exportToFeishu.type = 'button';
-        exportToFeishu.onclick = async () => {
-          exportToFeishu.disabled = true;
-          try {
-            const result = await forumPost('feishu', { room_id: room.id });
-            if (!result.ok) throw new Error(result.detail || result.error || '未收到飞书写入回执');
-            forumTip('飞书记录已写入：' + result.record_id);
-          } catch (e) { forumTip(String(e.message || e)); }
-          finally { exportToFeishu.disabled = false; }
-        };
-        actions.append(run, draft, exportToFeishu);
+        actions.append(draft);
         finalCard.append(actions);
       }
       thread.appendChild(finalCard);
@@ -16092,9 +15483,9 @@ const EFF_DESC = [
     box.innerHTML =
       '<div class="ob-card">'
       + '<div class="ob-brand">'
-      +   '<img src="/avatar.svg" alt="" width="32" height="32"><b>Agent Team</b>'
+      +   '<img src="/avatar.svg" alt="" width="32" height="32"><b>AgentTeam</b>'
       + '</div>'
-      + '<h2 class="ob-t">装在你电脑上的Agent Team</h2>'
+      + '<h2 class="ob-t">装在你电脑上的AgentTeam</h2>'
 
       + (modelOk
         ? '<p class="ob-s">模型已经配好，随时可以开始。</p>'
@@ -16505,7 +15896,7 @@ const EFF_DESC = [
       status.textContent = '还有对话在运行或排队。等本轮结束后，再点「保存并安装」。';
       return;
     }
-    if (!confirm('现在保存工作进度并安装？Agent Team 会关闭并重新打开。')) return;
+    if (!confirm('现在保存工作进度并安装？AgentTeam 会关闭并重新打开。')) return;
     const controls = ['desktop-update-install', 'desktop-update-check', 'desktop-update-later'];
     desktopUpdateBusy = true;
     controls.forEach(id => { $(id).disabled = true; });
