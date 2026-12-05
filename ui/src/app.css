@@ -1008,6 +1008,9 @@ button.dsb-plug-row:hover .dsb-plug-chev{color:var(--bt-ink-2)}
 .dsb-preset-add svg{width:13px;height:13px}
 .dsb-preset-group-hint{margin:0;padding:0 4px;font-size:12.5px;line-height:18px;color:var(--bt-ink-3)}
 .dsb-preset-badge.is-mine{background:color-mix(in srgb,var(--bt-accent) 14%,transparent);color:var(--bt-accent)}
+/* Employee identity pulled into the Built-in group: keep it distinguishable from the
+   six built-in roles without adding another palette entry. */
+.dsb-preset-badge.is-library{background:var(--bt-hover);color:var(--bt-ink-2)}
 .dsb-preset-remove{color:var(--bt-ink-3)}
 .dsb-preset-remove:hover:not(:disabled){color:var(--bt-danger)}
 .dsb-preset-add-modal{width:min(480px,100%)}

@@ -212,6 +212,54 @@ def remove_my_preset(preset_id: str) -> bool:
     return True
 
 
+#: 「加入内置」的身份库 id。只影响下拉和设置页分组，不改 builtin 分类。
+PINNED_FILE = "preset-builtin.json"
+PINNED_LIMIT = 200
+
+
+def pinned_ids() -> list[str]:
+    """本机记住的「加入内置」身份库 id，按加入顺序（最近的在最前）。"""
+    saved = read_json(PINNED_FILE, {"ids": []})
+    raw = saved.get("ids") if isinstance(saved, dict) else None
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for item in raw:
+        pid = str(item or "").strip()
+        if pid and pid not in out:
+            out.append(pid)
+    return out[:PINNED_LIMIT]
+
+
+def pinned_rows() -> list[dict[str, str]]:
+    """设置页分组用：不在当前分页里的条目也要有名字和描述。"""
+    rows: list[dict[str, str]] = []
+    for pid in pinned_ids():
+        row = _catalog_row(pid)
+        if row is not None:
+            rows.append({"id": row["id"], "name": row["name"], "description": row["description"]})
+    return rows
+
+
+def toggle_pinned(preset_id: str, pinned: bool) -> list[str]:
+    """勾上/取消。只接受身份库条目：内置岗位和「我的预设」本来就在下拉里。"""
+    from .errors import missing
+
+    pid = str(preset_id or "").strip()
+    if not pid or pid.startswith(MINE_PREFIX) or pid.startswith(BUILTIN_PREFIX):
+        raise missing("这个预设本来就在内置里")
+    if pinned and _catalog_row(pid) is None:
+        raise missing("没有这个预设")
+    ids = pinned_ids()
+    if pinned:
+        if pid not in ids:
+            ids.insert(0, pid)
+    else:
+        ids = [item for item in ids if item != pid]
+    write_json(PINNED_FILE, {"ids": ids[:PINNED_LIMIT]})
+    return ids[:PINNED_LIMIT]
+
+
 def resolve(preset_id: str) -> dict[str, Any] | None:
     """预设 id → 完整字段。内置岗位、身份库、我的预设走同一张脸。"""
     pid = str(preset_id or "").strip()
@@ -363,6 +411,7 @@ def list_presets(*, query: str = "", domain: str = "", page: int = 1,
         "revision": int(time.time()),
         "presets": [*builtin, *catalog],
         "mine": mine,
+        "pinned": pinned_rows(),
         "bots": _bot_rows(),
         "builtinCount": len(builtin),
         "mineCount": len(mine),
@@ -381,7 +430,7 @@ def compact_presets() -> list[dict[str, Any]]:
     """
     rows = [*my_presets(), *builtin_presets()]
     extra_ids: list[str] = []
-    for pid in [*bot_presets().values(), default_preset_id()]:
+    for pid in [*bot_presets().values(), default_preset_id(), *pinned_ids()]:
         if pid and not pid.startswith(MINE_PREFIX) and not pid.startswith(BUILTIN_PREFIX) and pid not in extra_ids:
             extra_ids.append(pid)
     for pid in extra_ids:
@@ -440,4 +489,5 @@ __all__ = [
     "default_preset_id", "set_default_preset",
     "bot_presets", "bot_preset_id", "remember_bot_preset",
     "stash_baseline", "pop_baseline",
+    "PINNED_FILE", "pinned_ids", "pinned_rows", "toggle_pinned",
 ]

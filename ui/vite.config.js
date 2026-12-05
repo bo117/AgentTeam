@@ -129,6 +129,7 @@ async function extractEagerCss() {
     .join('\n')
   const result = await esbuild({
     stdin: { contents: entry, resolveDir: clientDir, loader: 'js' },
+    loader: { '.png': 'dataurl' },
     bundle: true,
     metafile: true,
     format: 'cjs',

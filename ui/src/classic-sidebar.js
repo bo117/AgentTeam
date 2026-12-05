@@ -2,7 +2,7 @@
 // app's own interface (docs/plans/2026-11-21-own-frontend.md): a plain session list
 // (create, rename, archive) sharing the exact same conversation view and workspace right panel.
 import { createElement as h, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FishLogo } from '../client/dsh-primitives.js'
+import { TeamLogo } from '../client/team-logo.js'
 import { t } from '../client/i18n.js'
 import { ArchiveIcon, DotsIcon, FolderIcon, PencilIcon, PlusIcon, SidebarIcon } from '../client/icons.js'
 import { relativeShort } from '../client/text.js'
@@ -180,7 +180,7 @@ export function ClassicSidebar({ useRoster, useSessions, useSessionStatus, useUi
   return h('div', { className: 'dsb-classic-side', 'data-classic-sidebar': 'wide' },
     h('div', { className: 'dsb-classic-head' },
       h('span', { className: 'dsb-classic-brand' },
-        h('span', { className: 'dsb-classic-brand-logo', 'aria-hidden': true }, h(FishLogo, { size: 22 })),
+        h('span', { className: 'dsb-classic-brand-logo', 'aria-hidden': true }, h(TeamLogo, { size: 22 })),
         h('span', { className: 'dsb-classic-brand-name' }, 'DSH Agent')),
       h('button', {
         type: 'button',
@@ -201,7 +201,7 @@ export function ClassicSidebar({ useRoster, useSessions, useSessionStatus, useUi
       pluginRows,
       sessions.length === 0
         ? h('div', { className: 'dsb-classic-empty' },
-          h('span', { className: 'dsb-classic-empty-mark', 'aria-hidden': true }, h(FishLogo, { size: 28 })),
+          h('span', { className: 'dsb-classic-empty-mark', 'aria-hidden': true }, h(TeamLogo, { size: 28 })),
           h('span', { className: 'dsb-classic-empty-text' }, t('No messages yet')))
         : sessions.map(session => h(ClassicSessionRow, {
           key: session.id,
@@ -333,7 +333,7 @@ export function AgentEmptyHero({ cwd, actions, readOnly = false, noSession = fal
           if (canSwimOnHover(event)) setHovering(true)
         },
         onPointerLeave: () => setHovering(false),
-      }, h(FishLogo, { size: 36, className: 'dsb-agent-hero-fish', swim: hovering })),
+      }, h(TeamLogo, { size: 36, className: 'dsb-agent-hero-fish' })),
       h('h1', { className: 'dsb-agent-hero-title' }, 'DSH Agent')),
     noSession
       ? h('button', {

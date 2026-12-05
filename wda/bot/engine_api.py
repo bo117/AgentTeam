@@ -754,3 +754,176 @@ def engine_settings_mutate(payload: dict) -> dict:
     if applied:
         save_config(cfg)
     return {"applied": applied, "settings": engine_settings_list({})}
+
+
+# --------------------------------------------------------------- 凭据
+
+
+def _key_source() -> str:
+    """Key 从哪儿来：环境变量优先，其次才是配置文件里的原文。
+
+    界面靠这个值决定「清除」按钮能不能点 —— env 来的 key 清不掉，
+    让它以为清掉了，下次启动还是通的，才是真的错。
+    """
+    if str(os.environ.get("AI_API_KEY") or "").strip():
+        return "env"
+    return "config" if str(getattr(get_config().ai, "api_key", "") or "").strip() else ""
+
+
+def _credential_view() -> dict:
+    source = _key_source()
+    return {
+        "configured": source != "",
+        "writable": source != "env",
+        "source": source,
+        "managedBy": "",
+    }
+
+
+def _require_current_ref(ref: str) -> None:
+    """内核只有一份 Key，绑在 `ai.provider` 上。
+
+    >> 为什么不按 ref 存多份 <<
+    配置模型是「一个 provider + 一个 api_key」，另存一份只会让两处不一致：
+    界面显示已填、对话却还用旧的。要换供应商，先改 provider。
+    """
+    current = str(getattr(get_config().ai, "provider", "") or "").strip()
+    if ref and current and ref.split("/")[0] != current:
+        raise not_implemented(
+            f"内核只有一份 Key，绑在 ai.provider 上（当前是 {current}）。"
+            f"要换供应商，先在「设置 → 模型」里改 provider，再回来填 Key。"
+        )
+
+
+@endpoint("engine-credentials-describe")
+def engine_credentials_describe(payload: dict) -> dict:
+    body = _body(payload)
+    refs = body.get("refs") if isinstance(body.get("refs"), list) else []
+    views: dict[str, dict] = {}
+    for raw in refs:
+        ref = str(raw or "").strip()
+        if not ref:
+            continue
+        try:
+            _require_current_ref(ref)
+        except BotError as exc:
+            raise not_implemented(exc.message) from exc
+        views[ref] = _credential_view()
+    return {"available": True, "views": views}
+
+
+@endpoint("engine-credentials-set")
+def engine_credentials_set(payload: dict) -> dict:
+    body = _body(payload)
+    ref = str(body.get("ref") or "").strip()
+    value = str(body.get("value") or "").strip()
+    if not value:
+        raise invalid("Key 不能是空的")
+    _require_current_ref(ref)
+    cfg = get_config()
+    if str(os.environ.get("AI_API_KEY") or "").strip():
+        raise not_implemented("Key 来自环境变量 AI_API_KEY，改它请改环境变量；内核不覆盖环境变量。")
+    cfg.ai.api_key = value
+    save_config(cfg)
+    view = _credential_view()
+    return {"configured": view["configured"], "writable": view["writable"], "source": view["source"]}
+
+
+@endpoint("engine-credentials-unset")
+def engine_credentials_unset(payload: dict) -> dict:
+    body = _body(payload)
+    ref = str(body.get("ref") or "").strip()
+    _require_current_ref(ref)
+    if _key_source() == "env":
+        raise not_implemented("Key 来自环境变量 AI_API_KEY，内核不清环境变量。")
+    cfg = get_config()
+    cfg.ai.api_key = ""
+    save_config(cfg)
+    view = _credential_view()
+    return {"configured": view["configured"], "writable": view["writable"], "source": view["source"]}
+
+
+# --------------------------------------------------------------- 反馈
+
+
+#: 评价按会话分文件。**不塞进 §数据/界面/feedback.json 一个大文件**：
+#: 一个会话写坏，不该让所有会话的反馈一起打不开。
+FEEDBACK_PREFIX = "feedback."
+
+
+def _feedback_name(session_id: str) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in session_id)[:80]
+    return f"{FEEDBACK_PREFIX}{safe or 'default'}.json"
+
+
+def _feedback_load(session_id: str) -> dict:
+    data = read_json(_feedback_name(session_id), {})
+    return data if isinstance(data, dict) else {}
+
+
+@endpoint("engine-feedback-list")
+def engine_feedback_list(payload: dict) -> dict:
+    session_id = str(_body(payload).get("sessionId") or "").strip()
+    if not session_id:
+        raise invalid("缺会话 id")
+    data = _feedback_load(session_id)
+    items = sorted((row for row in data.values() if isinstance(row, dict)),
+                   key=lambda row: float(row.get("at") or 0))
+    return {"available": True, "items": items}
+
+
+@endpoint("engine-feedback-put")
+def engine_feedback_put(payload: dict) -> dict:
+    body = _body(payload)
+    session_id = str(body.get("sessionId") or "").strip()
+    message_id = str(body.get("messageId") or "").strip()
+    if not session_id or not message_id:
+        raise invalid("缺会话 id 或消息 id")
+    rating = body.get("rating")
+    data = _feedback_load(session_id)
+    current = data.get(message_id) if isinstance(data.get(message_id), dict) else {}
+    # 乐观并发：界面带着 ifVersion 来，版本对不上就回冲突，让它重读再提交。
+    expected = body.get("ifVersion")
+    if expected is not None and current and expected != current.get("version"):
+        return {"ok": False, "error": {"code": "version-conflict",
+                                       "message": "这条评价已经被改过，刷新再提交。"}}
+    item = {
+        "messageId": message_id,
+        "rating": rating,
+        "category": str(body.get("category") or ""),
+        "note": str(body.get("note") or ""),
+        "version": int(current.get("version") or 0) + 1,
+        "at": time.time(),
+    }
+    data[message_id] = item
+    write_json(_feedback_name(session_id), data)
+    return {"ok": True, "item": item}
+
+
+@endpoint("engine-feedback-delete")
+def engine_feedback_delete(payload: dict) -> dict:
+    body = _body(payload)
+    session_id = str(body.get("sessionId") or "").strip()
+    message_id = str(body.get("messageId") or body.get("id") or "").strip()
+    if not session_id or not message_id:
+        raise invalid("缺会话 id 或消息 id")
+    data = _feedback_load(session_id)
+    if message_id not in data:
+        raise missing("这条评价不存在")
+    data.pop(message_id, None)
+    write_json(_feedback_name(session_id), data)
+    return {"ok": True, "items": [row for row in data.values() if isinstance(row, dict)]}
+
+
+# --------------------------------------------------------------- 发布说明
+
+
+@endpoint("release-notes-claim")
+def release_notes_claim(payload: dict) -> dict:
+    """「这次更新说明我看过了」。存一个版本号就够，不需要服务端。"""
+    version = str(_body(payload).get("version") or "").strip()
+    prefs = read_json("prefs.json", {})
+    prefs["releaseNotesClaimed"] = version
+    prefs["releaseNotesClaimedAt"] = time.time()
+    write_json("prefs.json", prefs)
+    return {"claimed": version, "version": version}
