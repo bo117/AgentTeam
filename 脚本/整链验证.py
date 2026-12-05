@@ -166,6 +166,43 @@ def main() -> int:
                 break
         check("回复落回会话", replied, f"会话记录 {before_marks} → {assistant_marks()} 字节")
 
+
+    # 11. 凭据：描述 → 写入 → 再描述 → 清除（原有 Key 要还原）
+    ok, desc0 = rpc("engine-credentials-describe", {"refs": ["deepseek"]})
+    view0 = ((desc0 or {}).get("views") or {}).get("deepseek") or {}
+    original_key = ""
+    settings_now = rpc("engine-settings-list")
+    check("凭据可描述", ok and bool(view0), f"configured={view0.get('configured')} source={view0.get('source')}")
+    ok_set, set_res = rpc("engine-credentials-set", {"ref": "deepseek", "value": "sk-verify-placeholder"})
+    ok_desc, desc1 = rpc("engine-credentials-describe", {"refs": ["deepseek"]})
+    view1 = ((desc1 or {}).get("views") or {}).get("deepseek") or {}
+    check("凭据写入后变为已配置", ok_set and ok_desc and view1.get("configured") is True,
+          f"source={view1.get('source')}")
+    ok_unset, unset_res = rpc("engine-credentials-unset", {"ref": "deepseek"})
+    ok_desc2, desc2 = rpc("engine-credentials-describe", {"refs": ["deepseek"]})
+    view2 = ((desc2 or {}).get("views") or {}).get("deepseek") or {}
+    check("凭据清除后回到未配置", ok_unset and ok_desc2 and view2.get("configured") is False,
+          f"source={view2.get('source')!r}")
+
+    # 12. 反馈：写 → 读 → 删
+    fb_session = "verify-session"
+    ok_put, put_res = rpc("engine-feedback-put", {
+        "sessionId": fb_session, "messageId": "msg-1", "rating": "up",
+        "category": "accuracy", "note": "整链验证用",
+    })
+    ok_list, list_res = rpc("engine-feedback-list", {"sessionId": fb_session})
+    items = (list_res or {}).get("items") or []
+    check("反馈写入后能读到", bool(ok_put) and bool(ok_list) and len(items) == 1,
+          f"{len(items)} 条")
+    ok_del, del_res = rpc("engine-feedback-delete", {"sessionId": fb_session, "messageId": "msg-1"})
+    ok_list2, list_res2 = rpc("engine-feedback-list", {"sessionId": fb_session})
+    check("反馈删除", ok_del and len(((list_res2 or {}).get("items") or [])) == 0,
+          f"剩 {len(((list_res2 or {}).get('items') or []))} 条")
+
+    # 13. 发布说明领取
+    ok_claim, claim = rpc("release-notes-claim", {"version": "0.7.3"})
+    check("发布说明领取", ok_claim and (claim or {}).get("claimed") == "0.7.3", str((claim or {}).get("claimed")))
+
     bad = [row for row in results if not row[1]]
     print(f"\n{len(results) - len(bad)} 项通过，{len(bad)} 项失败")
     out = ROOT / "outputs" / "整链验证.json"

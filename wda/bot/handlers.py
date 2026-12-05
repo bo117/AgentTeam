@@ -102,18 +102,20 @@ def _session_for_bot(bot_id: str):
     return next((item for item in get_sessions().list_for("me") if item.employee_id == bot_id), None)
 
 
-def _history_frames(session_id: str, history: list[dict]) -> dict[str, Any]:
+def _history_frames(session_id: str, history: list[dict], created_at: float) -> dict[str, Any]:
+    # The kernel history has no per-message timestamps. Use the session date.
     records = []
+    event_time = int(created_at * 1000)
     for index, item in enumerate(history):
         text = str(item.get("content") or "")
         if item.get("role") == "assistant":
             event = {
-                "seq": index, "time": 0, "type": "assistant/message",
+                "seq": index, "time": event_time, "type": "assistant/message",
                 "data": {"turn": index, "step": 0, "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}},
             }
         else:
             event = {
-                "seq": index, "time": 0, "type": "user/message",
+                "seq": index, "time": event_time, "type": "user/message",
                 "data": {"turn": index, "source": {"kind": "user"}, "content": [{"type": "text", "text": text}]},
             }
         records.append({"event": event})
@@ -235,7 +237,7 @@ def earlier(payload: dict) -> dict:
     session_id = str(body.get("sessionId") or body.get("id") or "")
     selected = get_sessions().find(session_id) if session_id else None
     history = list(selected.history) if selected is not None else []
-    return _history_frames(session_id, history)
+    return _history_frames(session_id, history, selected.created_at if selected is not None else 0)
 
 
 @endpoint("new-part")
@@ -1113,6 +1115,13 @@ def preset_mine_remove(payload: dict) -> dict:
     if not presets.remove_my_preset(pid):
         raise invalid("只有自己保存的预设可以删除")
     return {"ok": True, "mine": presets.my_presets()}
+
+
+@endpoint("preset-builtin-toggle")
+def preset_builtin_toggle(payload: dict) -> dict:
+    body = _body(payload)
+    ids = presets.toggle_pinned(str(body.get("id") or ""), bool(body.get("pinned")))
+    return {"ok": True, "ids": ids, "pinned": presets.pinned_rows()}
 
 
 @endpoint("usage")

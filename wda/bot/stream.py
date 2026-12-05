@@ -64,7 +64,7 @@ def install_streams(app) -> None:
                 signature = "\n".join(f"{item.get('role')}:{item.get('content')}" for item in history)
                 if signature != seen:
                     seen = signature
-                    yield _event("frame", _history_frames(selected.key, history))
+                    yield _event("frame", _history_frames(selected.key, history, selected.created_at))
                 await asyncio.sleep(1.2)
                 yield ": keepalive\n\n"
 

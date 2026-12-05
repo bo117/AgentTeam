@@ -8,22 +8,22 @@ from typing import Any
 from ..webapp import Response
 from .errors import BotError, not_implemented, refused
 from .handlers import HANDLERS  # noqa: F401  登记副作用
-from . import engine_api  # noqa: F401  登记副作用：界面那 109 个端点的落点
+from . import engine_api  # noqa: F401  登记副作用：界面那批端点的落点
 from .runtime import runtime
 
 # 这次不开放的功能。
 #
 # >> 这里原来是 109 个「界面在调、内核没做」的端点名单 <<
 # 它们被当成「已关闭」回给界面，但那 109 个接口**一个处理器都没有**——
-# 也就是说，用户点下去看到的「这个功能已关闭」根本不是开关状态，
-# 而是「没做」。两份东西混成一句文案，问题就被藏住了。
+# 用户点下去看到的「这个功能已关闭」根本不是开关状态，而是「没做」。
 # 现在改成：没处理器就回 bot/not-implemented（并说明缺什么），
 # 真的按策略关掉的才列在这里。目前没有。
 _HIDDEN_EXACT: set[str] = set()
 _HIDDEN_PREFIXES: tuple[str, ...] = ()
+
 _OPEN_NAMES = frozenset({
     "engine-presets-list", "engine-presets-read", "engine-presets-default",
-    "preset-mine-save", "preset-mine-remove",
+    "preset-mine-save", "preset-mine-remove", "preset-builtin-toggle",
 })
 
 
@@ -72,6 +72,6 @@ def install(app, adapter, bus) -> None:
     from .stream import install_streams
     install_streams(app)
 
-    # 界面插件的清单与静态文件。这个接口界面一挂载就要（ui/src/ui-plugin-loader.js），
+    # 界面插件的清单与静态文件。界面一挂载就要它（ui/src/ui-plugin-loader.js），
     # 少它控制台里会留一条 404 —— 功能不致命，但「界面调、后端没接」正是这次要清掉的东西。
     engine_api.install(app)

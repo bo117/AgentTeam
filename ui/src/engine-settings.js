@@ -64,6 +64,34 @@ let settingsCache = null
 let presetsCache = null
 let archivedCache = null
 
+// Employee identities the user pulled into the Built-in group. The host keeps the list
+// (数据/界面/preset-builtin.json) so the Bot preset dropdown can offer those identities
+// too; this page only groups the rows by it. Rows arrive as {id, name, description} so a
+// pinned entry keeps showing after its library page is no longer loaded.
+const LEGACY_PINNED_KEY = 'ds-bot:preset-builtin'
+
+function readLegacyPinned() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LEGACY_PINNED_KEY) ?? '[]')
+    if (!Array.isArray(raw)) return []
+    return raw
+      .filter(row => row && typeof row.id === 'string' && row.id)
+      .map(row => ({
+        id: row.id,
+        name: String(row.name ?? ''),
+        description: String(row.description ?? ''),
+      }))
+  } catch {
+    return []
+  }
+}
+
+function clearLegacyPinned() {
+  try {
+    localStorage.removeItem(LEGACY_PINNED_KEY)
+  } catch { /* private mode: nothing to clean up */ }
+}
+
 function safeExternalUrl(value) {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
@@ -4032,6 +4060,8 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
   const [draftBot, setDraftBot] = useState('')
   const [draftPreset, setDraftPreset] = useState('')
   const [savingMine, setSavingMine] = useState(false)
+  const [pinnedBusy, setPinnedBusy] = useState(false)
+  const migratedPins = useRef(false)
   const mounted = useRef(true)
   const selectSeq = useRef(0)
   const inFlightSelects = useRef(0)
@@ -4053,17 +4083,40 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
     return next
   }, [query, domain])
 
+  // One-time move of the browser-local pin list into the host ledger, so identities pinned
+  // before this version become selectable in the Bot preset dropdown too. Returns true when
+  // it wrote anything, which asks the caller to fetch again.
+  const migrateLegacyPins = useCallback(async (hostPinned) => {
+    if (migratedPins.current) return false
+    migratedPins.current = true
+    if (Array.isArray(hostPinned) && hostPinned.length > 0) { clearLegacyPinned(); return false }
+    const legacy = readLegacyPinned()
+    if (legacy.length === 0) return false
+    let wrote = false
+    for (const row of legacy) {
+      try {
+        await call('preset-builtin-toggle', { id: row.id, pinned: true })
+        wrote = true
+      } catch { /* a row the host no longer serves is simply dropped */ }
+    }
+    clearLegacyPinned()
+    return wrote
+  }, [])
+
   const load = useCallback(async ({ clearError = true, needle = query, area = domain } = {}) => {
     if (!presetsCache) setLoading(true)
     if (clearError) setError('')
     try {
-      await fetchPage({ needle, area, page: 1 })
+      const next = await fetchPage({ needle, area, page: 1 })
+      // A migration writes the host ledger; read the page once more so the grouping and the
+      // dropdown agree with what was just stored.
+      if (await migrateLegacyPins(next?.pinned)) await fetchPage({ needle, area, page: 1 })
     } catch (failure) {
       if (mounted.current) setError(hostText(failure?.message ?? String(failure)))
     } finally {
       if (mounted.current) setLoading(false)
     }
-  }, [fetchPage, query, domain])
+  }, [fetchPage, query, domain, migrateLegacyPins])
 
   useEffect(() => { void load() }, [load])
 
@@ -4090,7 +4143,10 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
 
   const selectDefault = async (presetId) => {
     if (readOnly || !data?.writable) return
+    // A pinned row may no longer be on the loaded library page, so fall back to the
+    // locally remembered copy before giving up.
     const target = (data.presets ?? []).find(entry => entry.id === presetId)
+      ?? pinned.find(row => row.id === presetId)
     if (!target || target.isDefault || target.broken) return
     const seq = ++selectSeq.current
     const prevData = data
@@ -4166,7 +4222,49 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
   const custom = presets.filter(preset => !isBuiltInPreset(preset))
   const mine = data?.mine ?? []
   const bots = data?.bots ?? []
+  // The host owns the pinned list so the Bot preset dropdown can offer the same rows.
+  const pinned = data?.pinned ?? []
+  const pinnedIds = new Set(pinned.map(row => row.id))
+  // Pinned identities show under Built-in even when their library page is not loaded, so
+  // resolve against the current rows first and fall back to the host's remembered copy.
+  const defaultId = presets.find(row => row.isDefault)?.id ?? data?.defaultId ?? ''
+  const pinnedRows = pinned
+    .map(row => presets.find(item => item.id === row.id) ?? row)
+    .filter(row => !builtIn.some(item => item.id === row.id))
+    .map(row => ({ ...row, isDefault: row.id === defaultId }))
+  const library = custom.filter(row => !pinnedIds.has(row.id))
   const canCreate = !readOnly && typeof onStartPresetCreator === 'function' && presets.some(preset => preset.id === 'cordis' && !preset.broken)
+
+  const togglePinned = async (preset) => {
+    if (readOnly || pinnedBusy || !data) return
+    const next = !pinnedIds.has(preset.id)
+    const previous = data
+    const optimistic = {
+      ...data,
+      pinned: next
+        ? [{ id: preset.id, name: String(preset.name ?? ''), description: String(preset.description ?? '') },
+          ...pinned.filter(row => row.id !== preset.id)]
+        : pinned.filter(row => row.id !== preset.id),
+    }
+    presetsCache = optimistic
+    setData(optimistic)
+    setPinnedBusy(true)
+    setError('')
+    try {
+      const answer = await call('preset-builtin-toggle', { id: preset.id, pinned: next })
+      const settled = { ...presetsCache, pinned: answer?.pinned ?? [] }
+      presetsCache = settled
+      if (mounted.current) setData(settled)
+    } catch (failure) {
+      presetsCache = previous
+      if (mounted.current) {
+        setData(previous)
+        setError(hostText(failure?.message ?? String(failure)))
+      }
+    } finally {
+      if (mounted.current) setPinnedBusy(false)
+    }
+  }
 
   const removeMine = async (preset) => {
     if (readOnly || savingMine) return
@@ -4215,6 +4313,8 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
     const display = presetDisplayCopy(preset)
     const broken = Boolean(preset.broken)
     const canSelect = !preset.isDefault && !broken && !readOnly && Boolean(data?.writable)
+    const isLibrary = !isBuiltInPreset(preset)
+    const isPinned = pinnedIds.has(preset.id)
     return h('li', {
       key: preset.id,
       className: 'dsb-preset-card',
@@ -4222,6 +4322,7 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
       'data-active': preset.isDefault ? '' : undefined,
       'data-broken': broken ? '' : undefined,
       'data-mine': preset.mine ? '' : undefined,
+      'data-pinned': isPinned ? '' : undefined,
       'data-selectable': canSelect ? '' : undefined,
       onClick: canSelect ? () => { void selectDefault(preset.id) } : undefined,
     },
@@ -4229,6 +4330,7 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
       h('div', { className: 'dsb-preset-head' },
         h('div', { className: 'dsb-preset-identity' },
           h('span', { className: 'dsb-preset-name' }, display.name),
+          isLibrary ? h('span', { className: 'dsb-preset-badge is-library' }, t('Identity library')) : null,
           preset.mine ? h('span', { className: 'dsb-preset-badge is-mine' }, t('Mine')) : null,
           broken ? h('span', { className: 'dsb-preset-badge is-broken' }, t('Failed to load')) : null)),
       h('p', { className: 'dsb-preset-desc' }, display.description),
@@ -4249,6 +4351,17 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
               },
             }, t('Set as new task default'))
             : h('span', { className: 'dsb-preset-state' }),
+      isLibrary ? h('button', {
+        type: 'button',
+        className: 'bt-mini dsb-preset-view dsb-preset-pin',
+        'aria-pressed': isPinned,
+        disabled: readOnly || pinnedBusy,
+        onClick: (event) => {
+          event.stopPropagation()
+          void togglePinned(preset)
+        },
+      }, isPinned ? h(CheckIcon) : h(PlusIcon),
+      isPinned ? t('Remove from built-in') : t('Add to built-in')) : null,
       preset.mine ? h('button', {
         type: 'button',
         className: 'bt-mini dsb-preset-view dsb-preset-remove',
@@ -4300,7 +4413,7 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
             void load({ needle: query, area: chip.id })
           },
         }, chip.label))) : null),
-    presets.length === 0 && mine.length === 0
+    presets.length === 0 && mine.length === 0 && pinnedRows.length === 0
       ? h('div', { className: 'dsb-engine-empty' }, t('No agent presets found.'))
       : h(Fragment, null,
         h('section', { className: 'dsb-preset-group dsb-preset-mine' },
@@ -4322,12 +4435,12 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
           mine.length > 0
             ? h('ul', { className: 'dsb-preset-grid' }, mine.map(renderCard))
             : h('p', { className: 'dsb-preset-group-hint' }, t('Save how a Bot works as a preset you can reuse.'))),
-        builtIn.length > 0 ? h('section', { className: 'dsb-preset-group' },
+        builtIn.length > 0 || pinnedRows.length > 0 ? h('section', { className: 'dsb-preset-group' },
           h('h3', { className: 'dsb-preset-group-title' }, t('Built-in')),
-          h('ul', { className: 'dsb-preset-grid' }, builtIn.map(renderCard))) : null,
-        (custom.length > 0 || canCreate) ? h('section', { className: 'dsb-preset-group' },
+          h('ul', { className: 'dsb-preset-grid' }, [...builtIn, ...pinnedRows].map(renderCard))) : null,
+        (library.length > 0 || canCreate) ? h('section', { className: 'dsb-preset-group' },
           h('h3', { className: 'dsb-preset-group-title' }, t('Employee identities')),
-          custom.length > 0 ? h('ul', { className: 'dsb-preset-grid' }, custom.map(renderCard)) : null,
+          library.length > 0 ? h('ul', { className: 'dsb-preset-grid' }, library.map(renderCard)) : null,
           canCreate ? h('button', {
             type: 'button',
             className: 'dsb-preset-creator',
@@ -4337,8 +4450,9 @@ export function AgentPresetsSettingsPage({ readOnly = false, close, onStartPrese
     hasNext ? h('div', { className: 'dsb-preset-more' },
       h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: more, onClick: () => { void loadMore() } },
         more ? t('Loading…') : t('Load more presets')),
+      // Count what the library actually holds, including rows moved into Built-in.
       data?.libraryTotal ? h('span', { className: 'dsb-preset-more-count' },
-        t('{shown} of {total}', { shown: custom.length, total: data.libraryTotal })) : null) : null,
+        t('{shown} of {total}', { shown: Math.min(data.libraryTotal, custom.length), total: data.libraryTotal })) : null) : null,
     viewed ? h(PresetConfigModal, { doc: viewed, onClose: () => setViewed(null) }) : null,
     adding ? h(AddMineDialog, {
       name: draftName,
