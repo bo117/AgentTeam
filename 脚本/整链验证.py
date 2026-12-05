@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sys
+import uuid
 import time
 import urllib.parse
 import urllib.request
@@ -138,12 +139,12 @@ def main() -> int:
     ok, state = rpc("state")
     chief = next((b for b in ((state or {}).get("bots") or []) if b.get("id") == "chief"), {})
     sid = chief.get("sessionId") or ""
-    # >> 基线必须在发之前量 <<
-    # 发完再量，回复要是在 3 秒内就落库了，基线里已经含它，后面怎么等都不会「变多」——
-    # 这条自测第一版就是这么把自己坑成红灯的，产品其实早就回了。
-    ok, page_before = rpc("session-page", {"sessionId": sid})
-    baseline = len(json.dumps(page_before, ensure_ascii=False)) if ok else 0
-    ok, sent = rpc("send", {"sessionId": sid, "text": "帮助"})
+    # >> 用一句带随机后缀的话当探针 <<
+    # 会话历史有上限，写满之后条数和字节都不再增长（新回复顶掉最旧的），
+    # 按「变长了没有」判会得到假的「没回复」。这里改数这串后缀出现了几次：
+    # 用户那条 + 回复引用的那条，正常是 2 次。
+    marker = "整链验证" + uuid.uuid4().hex[:6]
+    ok, sent = rpc("send", {"sessionId": sid, "text": marker})
     posted = bool((sent or {}).get("accepted")) if ok else False
     check("消息投递", posted, sid)
     if posted:
@@ -151,12 +152,10 @@ def main() -> int:
         # `/api/bot/session` 是 SSE，会一直挂着；read() 要等连接关闭，
         # 结果每次轮询都在等超时。用 `session-page` 拿一次性快照，同样是内核数据。
         def assistant_marks() -> int:
-            # 数长度，不数 "assistant" 这个词：离线回复是纯文本帧，
-            # 里面不一定带 role 字段，按词数会得出「没回复」的假结论。
             ok_inner, page = rpc("session-page", {"sessionId": sid})
-            return len(json.dumps(page, ensure_ascii=False)) if ok_inner else -1
+            return json.dumps(page, ensure_ascii=False).count(marker) if ok_inner else -1
 
-        before_marks = baseline
+        before_marks = 0
         replied = False
         # 离线规则模式要排队处理，实测 4 秒到几十秒都有，所以等够 90 秒再判失败。
         for _ in range(30):
@@ -164,7 +163,7 @@ def main() -> int:
             if assistant_marks() > before_marks:
                 replied = True
                 break
-        check("回复落回会话", replied, f"会话记录 {before_marks} → {assistant_marks()} 字节")
+        check("回复落回会话", replied, f"探针出现 {before_marks} → {assistant_marks()} 次")
 
 
     # 11. 凭据：描述 → 写入 → 再描述 → 清除（原有 Key 要还原）
