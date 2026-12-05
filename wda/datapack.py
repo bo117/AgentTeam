@@ -534,7 +534,7 @@ def create_pack(*, note: str = "", activate: bool = True,
 
 def _readme_text() -> str:
     return (
-        "这是「Agent Team」的数据包。\n\n"
+        "这是「AgentTeam」的数据包。\n\n"
         "里面有什么\n"
         "  数据/档案/    这个 AI 遵守的规矩（权限、偏好、画像）\n"
         "  数据/记忆/    长期记忆\n"

@@ -9,7 +9,7 @@
 两级实现
 --------
 1. **pywebview + Edge WebView2**：真正的应用窗口，没有地址栏、没有标签页，
-   任务栏里是「Agent Team」。
+   任务栏里是「AgentTeam」。
 2. **Edge --app 兜底**：WebView2 不可用时用 Edge 的应用模式，
    同样没有浏览器控件；仍有 Edge 进程，但不给用户一个可乱输网址的地址栏。
 
@@ -28,7 +28,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-TITLE = "Agent Team"
+TITLE = "AgentTeam"
 
 
 def _log(msg: str) -> None:

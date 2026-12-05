@@ -41,6 +41,27 @@ log = get_logger("pluginstore")
 STATE_FILE = DATA_DIR / "插件状态.json"
 
 
+def plugin_enabled(pid: str, default: bool = True) -> bool:
+    """某个插件是否启用。**供真正执行的那三套来问。**
+
+    技能不能再只看自己的 always / triggers：插件市场里把它关掉，
+    对话里却照常注入，用户看到的就是「开关是假的」。
+    这个函数直接读状态文件，文件很小；每次消息一次，开销可以忽略。
+
+    状态文件不存在或坏了：按 default 处理。
+    技能默认 True（装了就该能用），内置能力也默认 True。
+    """
+    try:
+        if not STATE_FILE.is_file():
+            return default
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return bool(data.get(pid, default))
+    except (OSError, json.JSONDecodeError):
+        pass
+    return default
+
+
 class PluginStore:
     """插件清单。三个来源合并而来。"""
 
@@ -165,7 +186,10 @@ class PluginStore:
                 # 拿它当「不可卸载」用的话，用户一个技能都关不掉。
                 # 技能是可选能力，关掉不影响主流程 —— 所以可以关。
                 user_disableable=True,
-                default_on=bool(s.builtin or s.always),
+                # >> 技能默认开 <<
+                # 装进来就是要用的；默认关会让「装了却不能用」重演。
+                # 安全边界在安装前审计，不在装好后悄悄不执行。
+                default_on=True,
                 path=s.path,
                 ref=s.id,
                 issues=list(s.issues),
@@ -203,7 +227,9 @@ class PluginStore:
                 user_disableable=True,
                 ref=cfg.name,
             )
-            self._apply_state(p)
+            # MCP 的开关真相在配置文件里（servers.*.enabled）。
+            # 插件状态文件只服务技能；再存一份 mcp.* 就是第二套真相。
+            p.on = bool(getattr(cfg, "enabled", False))
             self._items[p.id] = p
 
     # ------------------------------------------------------------ 读
@@ -266,6 +292,10 @@ class PluginStore:
         if not p.user_disableable and not on:
             return False, (f"「{p.name}」是内置能力，关掉之后主流程就没有落点了。"
                            f"要换模型请去设置，插件这边不用关它。")
+        if p.kind is PluginKind.MCP:
+            # MCP 的开关要写 YAML 并异步重建管理器；这个同步接口做不到。
+            # 与其写一份没人读的状态，不如明确指到真正能生效的入口。
+            return False, "MCP 插件请到「MCP 工具」页开关，那里会立即重建连接。"
         old = p.on
         p.on = bool(on)
         self._state[pid] = p.on
@@ -328,4 +358,4 @@ def plugins_prompt() -> str:
     return "\n".join(lines)
 
 
-__all__ = ["PluginStore", "get_plugins", "plugins_prompt"]
+__all__ = ["PluginStore", "get_plugins", "plugins_prompt", "plugin_enabled"]

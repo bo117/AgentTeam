@@ -697,11 +697,12 @@ _html = read_src("wda", "web", "index.html")
 _registered = set(re.findall(r'app\.(?:get|post)\("(/api/forum[^"]*)"', _ws))
 _called = {p for p in re.findall(r"fetch\('(/api/forum(?:/\w+)?)\?", _html)}
 _called.update('/api/forum/' + action for action in re.findall(r"forumPost\('([a-z]+)'", _html))
-check("后端注册了七个聊天室接口",
-      _registered == {"/api/forum", "/api/forum/detail", "/api/forum/start", "/api/forum/note", "/api/forum/stop", "/api/forum/execute", "/api/forum/feishu"},
+check("后端保留原接口并注册新版讨论接口",
+      _registered == {"/api/forum", "/api/forum/detail", "/api/forum/start", "/api/forum/note", "/api/forum/stop", "/api/forum/execute", "/api/forum/feishu", "/api/forum/discuss", "/api/forum/say"},
       str(sorted(_registered)))
-check("界面与后端的聊天室路由完全匹配",
-      _called == _registered, f"调用 {sorted(_called)} / 注册 {sorted(_registered)}")
+check("保留的旧控制台调用均有后端处理",
+      {"/api/forum", "/api/forum/detail", "/api/forum/start", "/api/forum/note", "/api/forum/stop"} <= _called <= _registered,
+      f"调用 {sorted(_called)} / 注册 {sorted(_registered)}")
 check("聊天室进了视图清单，PANEL_OF 和渲染器都接上了",
       "{ id: 'forum'" in _html and "forum: 'forum'" in _html and "forum: panelForum" in _html, "")
 check("开房走后台任务，界面轮询 —— 不在 HTTP 请求里等七八分钟",

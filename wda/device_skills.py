@@ -1093,6 +1093,24 @@ def update_employee(employee_id: str, payload: dict[str, Any]) -> dict[str, Any]
         return {"ok": True, "employee": copy.deepcopy(candidate), "employees": _snapshot_from_state(state)}
 
 
+def delete_employee(employee_id: str) -> dict[str, Any]:
+    """删除自建员工。内置岗位只能停用。"""
+    eid = str(employee_id or "").strip()
+    with _employee_process_lock, _employee_file_lock():
+        try:
+            state = _load_employee_state_unlocked()
+        except EmployeeConfigError as exc:
+            return _corrupt_snapshot(str(exc))
+        current = _find_employee_state_item(state, eid)
+        if current is None:
+            return _mutation_error("not_found", "没有这个数字员工", state)
+        if current.get("builtin"):
+            return _mutation_error("refused", "内置员工只能停用，不能删除", state)
+        state["items"] = [item for item in state["items"] if item.get("id") != eid]
+        _save_employee_state(state)
+        return {"ok": True, "employees": _snapshot_from_state(state)}
+
+
 def set_employee_enabled(employee_id: str, enabled: bool) -> dict[str, Any]:
     """启用或停用员工；停用后 employee_context 永不返回可用上下文。"""
     if not isinstance(enabled, bool):

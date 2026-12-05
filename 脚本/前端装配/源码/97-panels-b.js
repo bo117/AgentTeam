@@ -197,7 +197,7 @@
     if (s.status === 'confirmed') {
       if (s.gateway === 'restarting') text += ' 消息通道正在重启，约 1-2 分钟后可收发消息。';
       else if (s.gateway === 'ready') text += ' 消息通道已就绪。';
-      else if (s.gateway === 'failed') text += ' 消息通道没重启成功 —— 重新双击桌面「Agent Team」即可。';
+      else if (s.gateway === 'failed') text += ' 消息通道没重启成功 —— 重新双击桌面「AgentTeam」即可。';
     } else if (s.status === 'idle' && linked) {
       text = '已连接微信（' + s.account_id + '）。想换绑另一个微信，点「重新扫码」。';
     } else if (s.status === 'idle' && !linked) {
@@ -1033,9 +1033,9 @@
       +     '<circle cx="10" cy="8.5" r="2" fill="#9be6bf"/><circle cx="22" cy="8.5" r="2" fill="#bcd4ff"/>'
       +     '<path d="M16 7.2v7.5c0 3.4-1.4 6.4-4.2 9.1M16 14.8c3.4-1.7 6.8-.6 7 1.8.1 2.2-1.7 3.9-4.7 4.2" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>'
       +     '<path d="M11.7 25h8.6" stroke="#9be6bf" stroke-width="1.65" stroke-linecap="round"/>'
-      +   '</svg><b>Agent Team</b>'
+      +   '</svg><b>AgentTeam</b>'
       + '</div>'
-      + '<h2 class="ob-t">装在你电脑上的Agent Team</h2>'
+      + '<h2 class="ob-t">装在你电脑上的AgentTeam</h2>'
 
       + (modelOk
         ? '<p class="ob-s">模型已经配好，随时可以开始。</p>'

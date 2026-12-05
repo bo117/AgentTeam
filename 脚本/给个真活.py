@@ -65,7 +65,7 @@ async def run(task: str, uid: str = "local-user",
             await ws.send(json.dumps({"uid": uid}))
             await ws.recv()                       # welcome
             emit("=" * 62)
-            emit("给Agent Team的活：")
+            emit("给AgentTeam的活：")
             for ln in task.splitlines():
                 emit("  " + ln)
             emit("=" * 62)

@@ -174,6 +174,78 @@ def provider_environment_lock() -> bool:
     return any(os.environ.get(name) for name in ("AI_PROVIDER", "AI_API_KEY", "AI_BASE_URL", "AI_MODEL"))
 
 
+def provider_api_key(provider_id: str) -> str:
+    """取某家供应商存着的 Key（当前生效的那家优先）。**只给服务端用，绝不回前端。**"""
+    from .ai.providers import normalize_provider_id
+
+    wanted = normalize_provider_id(provider_id or "")
+    try:
+        raw = _read_yaml_mapping(config_path())
+    except ValueError:
+        return ""
+    ai = raw.get("ai") or {}
+    if normalize_provider_id(str(ai.get("provider") or "deepseek")) == wanted:
+        current = str(ai.get("api_key") or "").strip()
+        if current:
+            return current
+    profiles = raw.get("ai_provider_profiles")
+    if isinstance(profiles, dict):
+        for pid, node in profiles.items():
+            if normalize_provider_id(str(pid)) == wanted and isinstance(node, dict):
+                return str(node.get("api_key") or "").strip()
+    return ""
+
+
+def provider_base_url(provider_id: str) -> str:
+    """某家供应商实际该用的地址：当前生效的那家可能手填过 base_url。"""
+    from .ai.providers import get_preset, normalize_provider_id
+
+    wanted = normalize_provider_id(provider_id or "")
+    try:
+        raw = _read_yaml_mapping(config_path())
+    except ValueError:
+        return get_preset(wanted).base_url
+    ai = raw.get("ai") or {}
+    if normalize_provider_id(str(ai.get("provider") or "deepseek")) == wanted:
+        manual = str(ai.get("base_url") or "").strip()
+        if manual:
+            return manual
+    profiles = raw.get("ai_provider_profiles")
+    if isinstance(profiles, dict):
+        for pid, node in profiles.items():
+            if normalize_provider_id(str(pid)) == wanted and isinstance(node, dict):
+                manual = str(node.get("base_url") or "").strip()
+                if manual:
+                    return manual
+    return get_preset(wanted).base_url
+
+
+def provider_key_configured() -> dict[str, bool]:
+    """各供应商是否已经存了 Key。只回布尔，界面用来标「未配置」。
+
+    切换供应商时旧 Key 会存进 ``ai_provider_profiles``，所以「配过哪几家」
+    必须连那份一起看，否则切走的供应商会被误标成没配过。
+    """
+    from .ai.providers import normalize_provider_id
+
+    try:
+        raw = _read_yaml_mapping(config_path())
+    except ValueError:
+        return {}
+    out: dict[str, bool] = {}
+    profiles = raw.get("ai_provider_profiles")
+    if isinstance(profiles, dict):
+        for pid, node in profiles.items():
+            if isinstance(node, dict) and str(node.get("api_key") or "").strip():
+                out[normalize_provider_id(str(pid))] = True
+    ai = raw.get("ai") or {}
+    if str(ai.get("api_key") or "").strip():
+        out[normalize_provider_id(str(ai.get("provider") or "deepseek"))] = True
+    if config_env_override("api_key"):
+        out[_configured_provider()] = True
+    return out
+
+
 def _sanitize_proxy_env() -> None:
     """去掉 NO_PROXY 里的方括号 IPv6 写法。
 
@@ -574,6 +646,9 @@ class WechatSetupConfig(ConfigModel):
 class SecurityConfig(ConfigModel):
     """安全边界。高危操作一律需要二次确认。"""
 
+    #: 权限档位：strict（所有命令都问）/ smart（只读命令自动，其余按规则问）/ full（除硬底线外不问）。
+    #: 留空 = 按 confirm_actions 自动推断（空 = full，非空 = smart），旧配置行为不变。
+    mode: str = ""
     #: 需要二次确认的高危动作名
     confirm_actions: list[str] = Field(
         default_factory=lambda: [
@@ -944,6 +1019,55 @@ class BehaviorConfig(ConfigModel):
     queue_mode: Literal["queue", "interrupt"] = "queue"
 
 
+class OverseasConfig(ConfigModel):
+    """内容出海：市场、禁区和成片目录。密钥不写在这里。"""
+
+    markets: list[str] = Field(
+        default_factory=lambda: ["en", "es", "ja", "ko", "id", "th", "vi", "pt", "ar"]
+    )
+    brand_bans: list[str] = Field(default_factory=list)
+    glossary_dir: str = "数据/内容出海/术语表"
+    asset_dir: str = "数据/内容出海"
+
+
+class VolcengineConfig(ConfigModel):
+    """火山方舟图片和视频接入点。api_key_env 只存环境变量名。"""
+
+    image_endpoint: str = ""
+    video_endpoint: str = ""
+    api_key_env: str = "VOLCENGINE_ARK_API_KEY"
+    video_timeout_sec: int = Field(default=900, ge=1, le=7200)
+
+
+class PlatformAccountConfig(ConfigModel):
+    """平台凭证只记环境变量名。"""
+
+    client_id_env: str = ""
+    client_secret_env: str = ""
+    token_env: str = ""
+    text_limit: int = Field(default=0, ge=0, le=100_000)
+
+
+def _platform(client_id_env: str, client_secret_env: str, token_env: str, text_limit: int = 0) -> PlatformAccountConfig:
+    return PlatformAccountConfig(
+        client_id_env=client_id_env,
+        client_secret_env=client_secret_env,
+        token_env=token_env,
+        text_limit=text_limit,
+    )
+
+
+class PlatformsConfig(ConfigModel):
+    youtube: PlatformAccountConfig = Field(default_factory=lambda: _platform(
+        "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"))
+    tiktok: PlatformAccountConfig = Field(default_factory=lambda: _platform(
+        "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_ACCESS_TOKEN"))
+    instagram: PlatformAccountConfig = Field(default_factory=lambda: _platform(
+        "INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "INSTAGRAM_ACCESS_TOKEN"))
+    x: PlatformAccountConfig = Field(default_factory=lambda: _platform(
+        "X_CLIENT_ID", "X_CLIENT_SECRET", "X_ACCESS_TOKEN", 280))
+
+
 class AppConfig(ConfigModel):
     identity: IdentityConfig = Field(default_factory=IdentityConfig)
     coding: CodingConfig = Field(default_factory=CodingConfig)
@@ -971,6 +1095,9 @@ class AppConfig(ConfigModel):
     #: 代码托管账号（GitHub / GitLab 设备码、Gitee 私人令牌）。
     #: 只放 client_id；令牌在 数据/连接/账号.json，永远不经 HTTP 回显。
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
+    overseas: OverseasConfig = Field(default_factory=OverseasConfig)
+    volcengine: VolcengineConfig = Field(default_factory=VolcengineConfig)
+    platforms: PlatformsConfig = Field(default_factory=PlatformsConfig)
     kernel: KernelConfig = Field(default_factory=KernelConfig)
     #: 是否把每条消息的耗时写日志（用于验证 3s 首响指标）
     trace_latency: bool = True

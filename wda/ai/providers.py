@@ -9,13 +9,15 @@
 同时注册表是**可扩展**的：新增一家供应商 = 在 ``PRESETS`` 里加一条，
 不需要改客户端、不需要改 Agent、不需要改前端。
 
-信息核验时间：2026-10-08
+信息核验时间：2026-12-04
 -----------------------
-- DeepSeek：``deepseek-chat`` / ``deepseek-reasoner`` 两个旧别名已于
-  2026-07-24 退役，继续使用会直接报错。当前主力模型是 ``deepseek-flash``
-  （即 DeepSeek-V4.1-Flash，2026-09-10 转 GA，原生多模态）。
-- 商汤：新平台 ``token.sensenova.cn/v1`` 公测期免费；企业版走
-  ``api.sensenova.cn/compatible-mode/v2``。
+- 依据各家官方文档 / 控制台与 OpenRouter 公开模型目录逐个核对；
+  商汤新平台的模型清单是直接调用本机 Key 的 ``/v1/models`` 拿到的。
+- DeepSeek 现役对话模型只有两个：``deepseek-flash``（V4.1-Flash-1017）
+  与 ``deepseek-v4-pro``。
+- 零一万物开放平台已于 2026-09-03 停止 API 服务，不再列入供应商列表。
+- 模型更新很快，内置清单只是“不用查文档也能选对”的起点；
+  界面的「线上」页签会按 Key 实时拉取供应商的完整列表。
 """
 
 from __future__ import annotations
@@ -132,8 +134,9 @@ _DEEPSEEK = ProviderPreset(
     key_url="https://platform.deepseek.com/api_keys",
     docs_url="https://api-docs.deepseek.com/zh-cn",
     note=(
-        "deepseek-chat / deepseek-reasoner 两个旧别名已于 2026-07-24 退役，"
-        "继续使用会直接报错。当前主力为 deepseek-flash（V4.1-Flash）。"
+        "截至 2026-12 官方现役对话模型只有 deepseek-flash（V4.1-Flash-1017）"
+        "与 deepseek-v4-pro。旧别名 deepseek-chat / deepseek-reasoner 已退役，"
+        "v4-flash 系列也已下线并由 V4.1-Flash 接管。"
         "错峰时段（非周一至周五 09:00-12:00 / 14:00-18:00 北京时间）价格减半。"
     ),
     default_temperature=0.7,
@@ -142,47 +145,19 @@ _DEEPSEEK = ProviderPreset(
     models=(
         ModelSpec(
             id="deepseek-flash",
-            label="V4.1-Flash（推荐·快·便宜·原生图片理解）",
+            label="V4.1-Flash-1017（推荐·快·便宜·原生图片理解）",
             recommended=True,
             vision=True,
-            # 官方文档（2026-10-17 核）：上下文 1M，输出最大 384K。
-            # 之前这里写 128_000 是错的 —— 算小了会**白白触发压缩**、
-            # 白丢历史，还让用户以为这个模型只支持 128K。
+            # 官方文档（2026-12 核）：上下文 1M，输出最大 384K。
             context_window=1_000_000,
             max_output=384_000,
-            note="2026-09-10 转 GA。552B MoE，Agent 基准超过 V4-Pro。上下文 1M。",
+            note="2026-09-10 发布、10-17 更新到 1017 版；552B MoE，MIT 权重。",
         ),
         ModelSpec(
             id="deepseek-v4-pro",
-            label="V4-Pro（复杂推理，官方计划逐步下线）",
+            label="V4-Pro 0813（复杂推理·旗舰）",
             context_window=1_000_000,
-            max_output=384_000,
-            note="2026-09-14 起请求被路由到 V4.1-Flash，按 V4.1 计费。",
-        ),
-        ModelSpec(
-            id="deepseek-v4-flash",
-            label="V4-Flash（已退役，临时路由到 V4.1）",
-            available=False,
-            note="保留兼容，实际由 V4.1-Flash 服务。",
-        ),
-        ModelSpec(
-            id="deepseek-v4-flash-vision-exp",
-            label="V4-Flash-Vision-Exp（已退役）",
-            available=False,
-            vision=True,
-            note="能力已并入 V4.1-Flash，勿再使用。",
-        ),
-        ModelSpec(
-            id="deepseek-chat",
-            label="deepseek-chat（已于 2026-07-24 退役，会报错）",
-            available=False,
-            note="仅列出用于提醒迁移，不要选。",
-        ),
-        ModelSpec(
-            id="deepseek-reasoner",
-            label="deepseek-reasoner（已于 2026-07-24 退役，会报错）",
-            available=False,
-            note="仅列出用于提醒迁移，不要选。",
+            note="官方 V4 Pro 0813 正式版；文本模型，不支持图片输入。",
         ),
     ),
 )
@@ -197,8 +172,9 @@ _SENSENOVA = ProviderPreset(
     note=(
         "公测期免费：每个模型 1500 次请求 / 5 小时，单账号最多 20 个 Key。"
         "OpenAI 兼容，支持流式、函数调用、JSON 模式与图片输入。"
-        "注意：sensenova-u1-fast / u1.5-lite 是图像生成专用接口，"
-        "不能配置为对话模型。"
+        "清单按本机 Key 实际调用 /v1/models 核对（2026-12-04）："
+        "6.8 Flash / 6.8 Flash Lite 之外，还聚合了 Kimi K3、DeepSeek V4.1 Flash、GLM-5.3。"
+        "u1.6-lite 是图像生成专用接口，不能配置为对话模型。"
     ),
     default_temperature=0.6,
     default_top_p=0.95,
@@ -214,10 +190,11 @@ _SENSENOVA = ProviderPreset(
             note="适配数据分析与复杂信息呈现场景。",
         ),
         ModelSpec(
-            id="sensenova-6.7-flash-lite",
-            label="SenseNova 6.7 Flash Lite",
+            id="sensenova-6.8-flash",
+            label="SenseNova 6.8 Flash（统一理解·推理与生成）",
             vision=True,
-            context_window=128_000,
+            context_window=256_000,
+            note="6.8 系列完整版，面向数百步复杂任务。",
         ),
         ModelSpec(
             id="kimi-k3",
@@ -227,27 +204,22 @@ _SENSENOVA = ProviderPreset(
             note="该端点同时聚合了第三方模型，可一并选用。",
         ),
         ModelSpec(
-            id="glm-5.2",
-            label="GLM-5.2（聚合托管·长程 Coding）",
-            context_window=200_000,
+            id="deepseek-flash",
+            label="DeepSeek V4.1 Flash（聚合托管·1M 上下文）",
+            vision=True,
+            context_window=1_000_000,
         ),
         ModelSpec(
-            id="deepseek-v4-pro",
-            label="DeepSeek V4 Pro（聚合托管）",
+            id="glm-5.3",
+            label="GLM-5.3（聚合托管·长程 Coding）",
+            context_window=1_000_000,
         ),
         ModelSpec(
-            id="sensenova-u1-fast",
-            label="SenseNova U1 Fast（图像生成专用·不可作对话模型）",
+            id="sensenova-u1.6-lite",
+            label="SenseNova U1.6 Lite（图像生成专用·不可作对话模型）",
             available=False,
             chat_capable=False,
             note="走 /v1/images/generations，不要配置为对话模型。",
-        ),
-        ModelSpec(
-            id="sensenova-u1.5-lite",
-            label="SenseNova U1.5 Lite（图像生成/编辑专用·不可作对话模型）",
-            available=False,
-            chat_capable=False,
-            note="走 /v1/images/generations 与 /v1/images/edits。",
         ),
     ),
 )
@@ -259,7 +231,10 @@ _SENSENOVA_ENT = ProviderPreset(
     key_env="SENSETIME_API_KEY",
     key_url="https://platform.sensenova.cn/console/keys",
     docs_url="https://www.sensecore.cn/help/docs/model-as-a-service/nova/overview/compatible-mode",
-    note="企业/ModelStudio 合约账号走的旧兼容端点，与免费新平台不通用 Key。",
+    note=(
+        "企业/ModelStudio 合约账号走的旧兼容端点，与免费新平台不通用 Key。"
+        "当前主力仍是 SenseNova V6.5 Pro；具体可用型号以企业控制台为准。"
+    ),
     default_temperature=0.6,
     default_top_p=0.7,
     max_output_tokens=32768,
@@ -267,15 +242,14 @@ _SENSENOVA_ENT = ProviderPreset(
     models=(
         ModelSpec(
             id="SenseNova-V6-5-Pro",
-            label="SenseNova-V6-5-Pro（多模态·旗舰）",
+            label="SenseNova V6.5 Pro（多模态·旗舰）",
             recommended=True,
             vision=True,
             context_window=128_000,
         ),
-        ModelSpec(id="SenseNova-V6-Pro", label="SenseNova-V6-Pro（多模态）", vision=True),
+        ModelSpec(id="SenseNova-V6-Pro", label="SenseNova V6 Pro（多模态）", vision=True),
         ModelSpec(id="SenseChat-5", label="SenseChat-5（128K 通用）", context_window=128_000),
         ModelSpec(id="SenseChat-Turbo", label="SenseChat-Turbo（快速问答）", context_window=32_000),
-        ModelSpec(id="SenseChat", label="SenseChat（V4 基础版，4K）", context_window=4_000),
         ModelSpec(id="SenseChat-5-Cantonese", label="SenseChat-5-Cantonese（粤语）"),
     ),
 )
@@ -287,15 +261,33 @@ _MOONSHOT = ProviderPreset(
     key_env="MOONSHOT_API_KEY",
     key_url="https://platform.moonshot.cn/console/api-keys",
     docs_url="https://platform.moonshot.cn/docs",
-    note="OpenAI 兼容。Kimi K2 系列适合长上下文与 Agent 任务；新模型名以官网为准。",
-    tags=("国内", "长上下文"),
+    note=(
+        "K2.5 与 moonshot-v1 全系已于 2026-08-31 下线；K2.6 / K2.7-Code "
+        "将于 2026-12 月底全面下线。现役主力是 Kimi K3.1 Pro 与 K3。"
+    ),
+    tags=("国内", "长上下文", "原生多模态"),
     max_output_tokens=8192,
     models=(
-        ModelSpec(id="kimi-k2.5", label="Kimi K2.5（推荐·原生多模态 Agent）", recommended=True),
-        ModelSpec(id="kimi-k2-turbo-preview", label="Kimi K2 Turbo（高速）"),
-        ModelSpec(id="kimi-latest", label="Kimi Latest（跟随最新，支持图片）", vision=True),
-        ModelSpec(id="moonshot-v1-128k", label="Moonshot v1 128K", context_window=128_000),
-        ModelSpec(id="moonshot-v1-32k", label="Moonshot v1 32K", context_window=32_000),
+        ModelSpec(
+            id="kimi-k3.1-pro",
+            label="Kimi K3.1 Pro（推荐·旗舰·1M 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=1_048_576,
+            note="3 万亿级参数；官方称迄今最强旗舰，代码/3D/金融研究显著提升。",
+        ),
+        ModelSpec(
+            id="kimi-k3.1-pro-highspeed",
+            label="Kimi K3.1 Pro 高速版（约 2–3 倍速）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="kimi-k3",
+            label="Kimi K3（上代旗舰·开源 2.8T）",
+            vision=True,
+            context_window=1_048_576,
+        ),
     ),
 )
 
@@ -306,13 +298,38 @@ _ZHIPU = ProviderPreset(
     key_env="ZHIPUAI_API_KEY",
     key_url="https://open.bigmodel.cn/usercenter/apikeys",
     docs_url="https://open.bigmodel.cn/dev/api",
-    note="OpenAI 兼容。glm-4-flash 有免费档，适合先跑通。",
-    tags=("国内",),
+    note=(
+        "GLM-5.4 于 2026-11-23 发布、12-02 开放 API：1M 上下文、128K 输出，"
+        "原生支持图像 / 视频 / 文件输入，价格与 GLM-5.3 持平。"
+        "GLM-5.3-Flash 有更快更便宜的档位。"
+    ),
+    tags=("国内", "长上下文", "多模态"),
     models=(
-        ModelSpec(id="glm-4.6", label="GLM-4.6（推荐·长程 Coding）", recommended=True),
-        ModelSpec(id="glm-4-plus", label="GLM-4-Plus（旗舰）"),
-        ModelSpec(id="glm-4-flash", label="GLM-4-Flash（免费档）"),
-        ModelSpec(id="glm-4v-plus", label="GLM-4V-Plus（视觉）", vision=True),
+        ModelSpec(
+            id="glm-5.4",
+            label="GLM-5.4（推荐·旗舰·1M 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=1_048_576,
+            max_output=131_072,
+            note="Loop Transformer；对标 2–3T 参数级模型，泛 Coding 与视频/图像理解强。",
+        ),
+        ModelSpec(
+            id="glm-5.3",
+            label="GLM-5.3（长程 Coding·开源权重）",
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="glm-5.3-flash",
+            label="GLM-5.3-Flash（快·原生多模态）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="glm-4.7",
+            label="GLM-4.7（上一代·200K）",
+            context_window=202_752,
+        ),
     ),
 )
 
@@ -323,14 +340,45 @@ _QWEN = ProviderPreset(
     key_env="DASHSCOPE_API_KEY",
     key_url="https://bailian.console.aliyun.com/",
     docs_url="https://help.aliyun.com/zh/model-studio/",
-    note="OpenAI 兼容模式端点。模型名以阿里云百炼控制台为准。",
-    tags=("国内",),
+    note=(
+        "OpenAI 兼容模式端点。2026-12 主力：Qwen4-Max（2.4T 旗舰）、"
+        "Qwen3.8-Max / 3.8-Flash（1M 上下文）、Qwen3.7-Plus（视觉 GUI 智能体）。"
+        "模型名以阿里云百炼控制台为准。"
+    ),
+    tags=("国内", "长上下文", "多模态"),
     models=(
-        ModelSpec(id="qwen-max", label="Qwen-Max（推荐·旗舰）", recommended=True),
-        ModelSpec(id="qwen-plus", label="Qwen-Plus（均衡）"),
-        ModelSpec(id="qwen-turbo", label="Qwen-Turbo（快）"),
-        ModelSpec(id="qwen3-max", label="Qwen3-Max"),
-        ModelSpec(id="qwen-vl-max", label="Qwen-VL-Max（视觉）", vision=True),
+        ModelSpec(
+            id="qwen4-max",
+            label="Qwen4-Max（推荐·2.4T 旗舰）",
+            recommended=True,
+            vision=True,
+            context_window=1_000_000,
+            note="Qwen 系列能力最强的 MoE 旗舰，擅长专业工作与长程自主任务。",
+        ),
+        ModelSpec(
+            id="qwen3.8-max",
+            label="Qwen3.8-Max（旗舰·1M 上下文）",
+            vision=True,
+            context_window=1_000_000,
+        ),
+        ModelSpec(
+            id="qwen3.8-flash",
+            label="Qwen3.8-Flash（快·低成本·1M 上下文）",
+            vision=True,
+            context_window=1_000_000,
+        ),
+        ModelSpec(
+            id="qwen3.7-plus",
+            label="Qwen3.7-Plus（视觉 / GUI 智能体）",
+            vision=True,
+            context_window=1_000_000,
+        ),
+        ModelSpec(
+            id="qwen3.8-omni-flash",
+            label="Qwen3.8-Omni-Flash（全模态）",
+            vision=True,
+            context_window=1_000_000,
+        ),
     ),
 )
 
@@ -341,12 +389,32 @@ _MINIMAX = ProviderPreset(
     key_env="MINIMAX_API_KEY",
     key_url="https://platform.minimaxi.com/user-center/basic-information/interface-key",
     docs_url="https://platform.minimaxi.com/document",
-    note="OpenAI 兼容。模型名以官网为准。",
-    tags=("国内",),
+    note=(
+        "MiniMax-M4 于 2026-12-03 发布：2.74T 参数、1M 上下文、原生多模态，"
+        "面向多步骤工具调用与长程 Agent。M3.1-Flash 是更快更便宜的档位。"
+    ),
+    tags=("国内", "长上下文", "多模态"),
     models=(
-        ModelSpec(id="MiniMax-M2", label="MiniMax-M2（推荐·Agent/代码）", recommended=True),
-        ModelSpec(id="MiniMax-Text-01", label="MiniMax-Text-01（长上下文）"),
-        ModelSpec(id="abab6.5s-chat", label="abab6.5s-chat（经典）"),
+        ModelSpec(
+            id="MiniMax-M4",
+            label="MiniMax-M4（推荐·3T 级旗舰·1M 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=1_000_000,
+            note="原生多模态，支持图像与视频输入；推理常开。",
+        ),
+        ModelSpec(
+            id="MiniMax-M3.1-Flash",
+            label="MiniMax-M3.1-Flash（快·高并发）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="MiniMax-M3",
+            label="MiniMax-M3（上代旗舰·开源）",
+            vision=True,
+            context_window=1_048_576,
+        ),
     ),
 )
 
@@ -357,30 +425,32 @@ _STEPFUN = ProviderPreset(
     key_env="STEPFUN_API_KEY",
     key_url="https://platform.stepfun.com/interface-key",
     docs_url="https://platform.stepfun.com/docs",
-    note="OpenAI 兼容。",
-    tags=("国内",),
+    note=(
+        "Step 5 于 2026-12-01 正式发布：600B 稀疏 MoE、1M 上下文、64K 输出，"
+        "面向软件工程与知识工作的长程智能体。Step-3.7-Flash 是上一档快模型。"
+    ),
+    tags=("国内", "长上下文", "多模态"),
     models=(
-        ModelSpec(id="step-2-16k", label="Step-2 16K（推荐）", recommended=True),
-        ModelSpec(id="step-2-mini", label="Step-2 Mini（轻量）"),
-        ModelSpec(id="step-1o-vision", label="Step-1o Vision（视觉）", vision=True),
+        ModelSpec(
+            id="step-5",
+            label="Step 5（推荐·旗舰·1M 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=1_048_576,
+            max_output=65_536,
+            note="支持文本、图片与视频输入；兼容 OpenAI Responses 格式。",
+        ),
+        ModelSpec(
+            id="step-3.7-flash",
+            label="Step-3.7-Flash（快·多模态）",
+            vision=True,
+            context_window=262_144,
+        ),
     ),
 )
 
-_YI = ProviderPreset(
-    id="yi",
-    label="零一万物 Yi",
-    base_url="https://api.lingyiwanwu.com/v1",
-    key_env="LINGYIWANWU_API_KEY",
-    key_url="https://platform.lingyiwanwu.com/apikeys",
-    docs_url="https://platform.lingyiwanwu.com/docs",
-    note="OpenAI 兼容。",
-    tags=("国内",),
-    models=(
-        ModelSpec(id="yi-lightning", label="Yi-Lightning（推荐·快）", recommended=True),
-        ModelSpec(id="yi-large", label="Yi-Large"),
-        ModelSpec(id="yi-vision", label="Yi-Vision（视觉）", vision=True),
-    ),
-)
+# 零一万物 Yi 开放平台已于 2026-09-03 停止 API 调用，不再作为可选供应商。
+# 保留这段说明是为了让后来的人知道“为什么少了一家”，不要凭旧印象加回来。
 
 _SILICONFLOW = ProviderPreset(
     id="siliconflow",
@@ -389,13 +459,45 @@ _SILICONFLOW = ProviderPreset(
     key_env="SILICONFLOW_API_KEY",
     key_url="https://cloud.siliconflow.cn/account/ak",
     docs_url="https://docs.siliconflow.cn/",
-    note="聚合多家开源模型：一个 Key 用 DeepSeek / Qwen / GLM / Kimi 等。",
+    note=(
+        "聚合多家开源模型：一个 Key 用 DeepSeek / Qwen / GLM / Kimi 等。"
+        "2026-10-16 已上架高速版 DeepSeek-V4.1-Flash；模型广场有 170+ 个模型，"
+        "「线上」页签会按 Key 拉全量清单，这里的预设只是起点。"
+    ),
     tags=("国内", "聚合"),
     models=(
-        ModelSpec(id="deepseek-ai/DeepSeek-V3.2", label="DeepSeek V3.2（托管·推荐）", recommended=True),
-        ModelSpec(id="Qwen/Qwen3-235B-A22B-Instruct", label="Qwen3 235B（托管）"),
-        ModelSpec(id="zai-org/GLM-4.6", label="GLM-4.6（托管）"),
-        ModelSpec(id="moonshotai/Kimi-K2-Instruct", label="Kimi K2（托管）"),
+        ModelSpec(
+            id="deepseek-ai/DeepSeek-V4.1-Flash",
+            label="DeepSeek V4.1 Flash（托管·推荐·1M 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=1_000_000,
+            note="1017 版；硅基流动 2026-10-16 上架高速版，闲时价 ¥1/¥4。",
+        ),
+        ModelSpec(
+            id="deepseek-ai/DeepSeek-V4-Pro",
+            label="DeepSeek V4 Pro（托管·复杂推理）",
+            context_window=1_000_000,
+        ),
+        ModelSpec(
+            id="moonshotai/Kimi-K3",
+            label="Kimi K3（托管·1M 上下文·原生多模态）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="zai-org/GLM-5.3-Flash",
+            label="GLM-5.3-Flash（托管·快·多模态）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="moonshotai/Kimi-K2.7-Code",
+            label="Kimi K2.7 Code（托管·代码）",
+            vision=True,
+            context_window=262_144,
+            note="K2.7 系列将在 2026-12 月底下线，长期请改用 Kimi K3。",
+        ),
     ),
 )
 
@@ -406,12 +508,23 @@ _XAI = ProviderPreset(
     key_env="XAI_API_KEY",
     key_url="https://console.x.ai/",
     docs_url="https://docs.x.ai/",
-    note="OpenAI 兼容；需要可访问的相应网络环境。",
+    note=(
+        "OpenAI 兼容；需要可访问的相应网络环境。xAI 的 AI 业务现已并入 "
+        "SpaceX Super Intelligence（SpaceXSI）。2026-09 起现役旗舰为 grok-4.7。"
+    ),
     tags=("海外",),
     models=(
-        ModelSpec(id="grok-4", label="Grok 4（推荐）", recommended=True),
-        ModelSpec(id="grok-4-fast", label="Grok 4 Fast"),
-        ModelSpec(id="grok-3", label="Grok 3"),
+        ModelSpec(
+            id="grok-4.7",
+            label="Grok 4.7（推荐·旗舰·500K 上下文）",
+            recommended=True,
+            vision=True,
+            context_window=500_000,
+            note="2.1T 新基座；支持 low/medium/high/xhigh 四档推理强度。",
+        ),
+        ModelSpec(id="grok-4.6", label="Grok 4.6（上代·500K）", vision=True, context_window=500_000),
+        ModelSpec(id="grok-4.5", label="Grok 4.5（500K）", vision=True, context_window=500_000),
+        ModelSpec(id="grok-4.3", label="Grok 4.3（1M 上下文）", vision=True, context_window=1_000_000),
     ),
 )
 
@@ -422,12 +535,29 @@ _OPENAI = ProviderPreset(
     key_env="OPENAI_API_KEY",
     key_url="https://platform.openai.com/api-keys",
     docs_url="https://platform.openai.com/docs",
-    note="需要可访问的相应网络环境；模型名以官网为准。",
+    note=(
+        "需要可访问的相应网络环境。2026-11-17 发布 GPT-6.2 双模型："
+        "Astra 面向最棘手的专业工作，Sol 是日常主力（OpenAI 内部多数人默认用它）。"
+    ),
     tags=("海外",),
     models=(
-        ModelSpec(id="gpt-5.2", label="GPT-5.2（推荐）", recommended=True),
-        ModelSpec(id="gpt-5.1", label="GPT-5.1"),
-        ModelSpec(id="gpt-5-mini", label="GPT-5 Mini（快）"),
+        ModelSpec(
+            id="gpt-6.2-astra",
+            label="GPT-6.2 Astra（旗舰·最难的项目）",
+            vision=True,
+            context_window=1_050_000,
+            note="前沿模型；专业文档、代码、前端/3D 与科研任务。",
+        ),
+        ModelSpec(
+            id="gpt-6.2-sol",
+            label="GPT-6.2 Sol（推荐·日常主力）",
+            recommended=True,
+            vision=True,
+            context_window=1_050_000,
+            note="FrontierCode 2.0 与 Astra 差距不到 0.5 分，成本约为其 1/5。",
+        ),
+        ModelSpec(id="gpt-6.1-terra", label="GPT-6.1 Terra（上一代）", vision=True, context_window=1_050_000),
+        ModelSpec(id="gpt-6-luna", label="GPT-6 Luna（高性价比）", vision=True, context_window=1_050_000),
     ),
 )
 
@@ -438,13 +568,44 @@ _ANTHROPIC = ProviderPreset(
     key_env="ANTHROPIC_API_KEY",
     key_url="https://console.anthropic.com/settings/keys",
     docs_url="https://docs.anthropic.com/",
-    note="使用 Anthropic 官方 Messages API。",
-    tags=("海外",),
+    note=(
+        "使用 Anthropic 官方 Messages API。2026-11-09 发布 Claude Fable 5.2；"
+        "官方建议拿不准先从 Opus 5.5 开始，日常默认 Sonnet 5.5，"
+        "高难度推理与长程 Agent 再上 Fable 5.2。四款均 1M 上下文、128K 输出。"
+    ),
+    tags=("海外", "长上下文"),
     models=(
-        ModelSpec(id="claude-sonnet-5-5", label="Claude Sonnet 5.5（推荐）", recommended=True),
-        ModelSpec(id="claude-sonnet-4-5", label="Claude Sonnet 4.5"),
-        ModelSpec(id="claude-opus-4-5", label="Claude Opus 4.5（旗舰）"),
-        ModelSpec(id="claude-haiku-4-5", label="Claude Haiku 4.5（快）"),
+        ModelSpec(
+            id="claude-sonnet-5-5",
+            label="Claude Sonnet 5.5（推荐·日常默认）",
+            recommended=True,
+            vision=True,
+            context_window=1_000_000,
+            max_output=128_000,
+            note="速度与智能的平衡点，适合边界清晰的编码与办公任务。",
+        ),
+        ModelSpec(
+            id="claude-opus-5-5",
+            label="Claude Opus 5.5（长程 Agent 与知识工作）",
+            vision=True,
+            context_window=1_000_000,
+            max_output=128_000,
+        ),
+        ModelSpec(
+            id="claude-fable-5-2",
+            label="Claude Fable 5.2（推理天花板）",
+            vision=True,
+            context_window=1_000_000,
+            max_output=128_000,
+            note="2026-11-09 发布；跨仓库架构、硬核算法与多智能体总控。",
+        ),
+        ModelSpec(
+            id="claude-haiku-5-5",
+            label="Claude Haiku 5.5（最快·高并发）",
+            vision=True,
+            context_window=1_000_000,
+            max_output=128_000,
+        ),
     ),
 )
 
@@ -455,12 +616,44 @@ _GOOGLE = ProviderPreset(
     key_env="GEMINI_API_KEY",
     key_url="https://aistudio.google.com/apikey",
     docs_url="https://ai.google.dev/gemini-api/docs/openai",
-    note="官方 OpenAI 兼容端点；需要可访问的相应网络环境。",
-    tags=("海外",),
+    note=(
+        "官方 OpenAI 兼容端点；需要可访问的相应网络环境。"
+        "2026 秋起 Gemini 4 改用元素命名：Carbon 旗舰、Neon 均衡、"
+        "Hydrogen 高性价比、Argon 软件工程。四款共享 1M 上下文。"
+    ),
+    tags=("海外", "长上下文", "多模态"),
     models=(
-        ModelSpec(id="gemini-2.5-pro", label="Gemini 2.5 Pro（推荐）", recommended=True),
-        ModelSpec(id="gemini-2.5-flash", label="Gemini 2.5 Flash（快）"),
-        ModelSpec(id="gemini-2.0-flash", label="Gemini 2.0 Flash"),
+        ModelSpec(
+            id="gemini-4-neon",
+            label="Gemini 4 Neon（推荐·均衡）",
+            recommended=True,
+            vision=True,
+            context_window=1_048_576,
+            max_output=65_536,
+            note="11-18 发布；多数 OpenRouter 调用流向编码任务。",
+        ),
+        ModelSpec(
+            id="gemini-4-carbon",
+            label="Gemini 4 Carbon（旗舰·长周期任务）",
+            vision=True,
+            context_window=1_048_576,
+            max_output=65_536,
+            note="10-28 发布；深度推理、3D 空间理解与 UI 设计。",
+        ),
+        ModelSpec(
+            id="gemini-4-hydrogen",
+            label="Gemini 4 Hydrogen（快·高性价比）",
+            vision=True,
+            context_window=1_048_576,
+            max_output=65_536,
+        ),
+        ModelSpec(
+            id="gemini-4-argon",
+            label="Gemini 4 Argon（软件工程）",
+            vision=True,
+            context_window=1_048_576,
+            max_output=65_536,
+        ),
     ),
 )
 
@@ -471,12 +664,51 @@ _OPENROUTER = ProviderPreset(
     key_env="OPENROUTER_API_KEY",
     key_url="https://openrouter.ai/settings/keys",
     docs_url="https://openrouter.ai/docs",
-    note="聚合数百模型；模型名用 provider/model 形式（如 deepseek/deepseek-chat-v3.1）。",
+    note=(
+        "聚合数百模型；模型名用 provider/model 形式。"
+        "内置预设按 2026-12-04 的公开目录与周调用榜挑选；"
+        "「线上」页签会拉取完整清单（每天都有新模型上下架）。"
+    ),
     tags=("海外", "聚合"),
     models=(
-        ModelSpec(id="deepseek/deepseek-chat-v3.1", label="DeepSeek V3.1（托管·推荐）", recommended=True),
-        ModelSpec(id="anthropic/claude-sonnet-4.5", label="Claude Sonnet 4.5（托管）"),
-        ModelSpec(id="qwen/qwen3-235b-a22b", label="Qwen3 235B（托管）"),
+        ModelSpec(
+            id="deepseek/deepseek-v4.1-flash-1017",
+            label="DeepSeek V4.1 Flash 1017（推荐·周调用第一）",
+            recommended=True,
+            vision=True,
+            context_window=1_048_576,
+            note="2026-11-30 当周约 110T token，位列 OpenRouter 第一。",
+        ),
+        ModelSpec(
+            id="anthropic/claude-opus-5.5",
+            label="Claude Opus 5.5（托管）",
+            vision=True,
+            context_window=1_000_000,
+        ),
+        ModelSpec(
+            id="google/gemini-4-neon",
+            label="Gemini 4 Neon（托管）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="openai/gpt-6.2-astra",
+            label="GPT-6.2 Astra（托管）",
+            vision=True,
+            context_window=1_050_000,
+        ),
+        ModelSpec(
+            id="moonshotai/kimi-k3.1-pro",
+            label="Kimi K3.1 Pro（托管·1M）",
+            vision=True,
+            context_window=1_048_576,
+        ),
+        ModelSpec(
+            id="minimax/minimax-m4",
+            label="MiniMax M4（托管·1M 多模态）",
+            vision=True,
+            context_window=1_000_000,
+        ),
     ),
 )
 
@@ -488,8 +720,9 @@ _INTERNAI = ProviderPreset(
     key_url="https://discovery.intern-ai.org.cn/token-plan/home",
     docs_url="https://discovery.intern-ai.org.cn/token-plan/home",
     note=(
-        "OpenAI 兼容。Key 与模型 ID 以书生·端砚控制台为准；"
-        "Sage-A1.5 原生支持工具调用与 reasoning_content。"
+        "OpenAI 兼容。2026-11-09 起书生原 Chat / API 入口只保留 Intern-S2，"
+        "其余模型 ID 自动转发；2027-01-26 原入口停用，统一并入书生·端砚。"
+        "模型 ID 以端砚控制台复制值为准。"
     ),
     default_temperature=0.8,
     default_top_p=0.95,
@@ -497,13 +730,13 @@ _INTERNAI = ProviderPreset(
     tags=("国产", "科研", "智能体", "多模态"),
     models=(
         ModelSpec(
-            id="Sage-A1.5",
-            label="Sage-A1.5（推荐·长程科研 Agent）",
+            id="intern-s2",
+            label="Intern-S2（推荐·科学多模态·长程科研 Agent）",
             recommended=True,
             vision=True,
             context_window=262_144,
             max_output=32_768,
-            note="35B MoE；模型 ID 若与控制台不一致，以控制台复制值为准。",
+            note="上海 AI 实验室书生系列科学多模态模型；支持工具调用与 reasoning_content。",
         ),
     ),
 )
@@ -528,7 +761,7 @@ PRESETS: dict[str, ProviderPreset] = {
     p.id: p
     for p in (
         _DEEPSEEK, _SENSENOVA, _SENSENOVA_ENT,
-        _MOONSHOT, _ZHIPU, _QWEN, _MINIMAX, _STEPFUN, _YI,
+        _MOONSHOT, _ZHIPU, _QWEN, _MINIMAX, _STEPFUN,
         _SILICONFLOW, _INTERNAI, _XAI, _OPENAI, _ANTHROPIC, _GOOGLE, _OPENROUTER,
         _CUSTOM,
     )

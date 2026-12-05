@@ -1,4 +1,4 @@
-# Agent Team 0.7.3 · Linux 服务器部署包
+# AgentTeam 0.7.3 · Linux 服务器部署包
 
 适用环境：阿里云 ECS、Ubuntu 22.04 / 24.04 LTS、x86_64。部署后的服务通过浏览器访问，不包含 Windows 安装包，也不依赖 Node.js。
 

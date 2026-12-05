@@ -83,7 +83,7 @@ def main() -> int:
     print("\n[1] 合法 JSON：必须零修复通过")
     check("标准对象", '{"ok": true, "n": 3}', {"ok": True, "n": 3})
     check("嵌套对象", '{"a": {"b": [1, 2, {"c": "d"}]}}')
-    check("中文字段", '{"名称": "Agent Team", "状态": "就绪"}', {"名称": "Agent Team"})
+    check("中文字段", '{"名称": "AgentTeam", "状态": "就绪"}', {"名称": "AgentTeam"})
 
     # ---------------- 二、代码围栏（最常见的退化）----------------
     print("\n[2] 代码围栏：模型最爱加的外壳")
@@ -150,7 +150,7 @@ def main() -> int:
     )
     check(
         "解释文字+中文引号+截断",
-        '好的：\n{\u201cname\u201d: \u201cAgent Team\u201d, \u201ctags\u201d: [\u201ca\u201d, \u201cb\u201d',
+        '好的：\n{\u201cname\u201d: \u201cAgentTeam\u201d, \u201ctags\u201d: [\u201ca\u201d, \u201cb\u201d',
     )
     check(
         "BOM+围栏+Python字面量+尾逗号",

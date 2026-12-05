@@ -482,7 +482,7 @@ def build_app(router: Router):
     from fastapi import FastAPI, Request
     from fastapi.responses import JSONResponse, StreamingResponse
 
-    app = FastAPI(title="Agent Team · 本地路由", version="1.0.0")
+    app = FastAPI(title="AgentTeam · 本地路由", version="1.0.0")
 
     @app.get("/health")
     async def health() -> dict[str, Any]:

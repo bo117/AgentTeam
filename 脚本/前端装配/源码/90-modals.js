@@ -332,7 +332,7 @@
   }
   bindGlobalCtx();
 
-  /* 左上角「Agent Team」是回到对话的入口，不是装饰。
+  /* 左上角「AgentTeam」是回到对话的入口，不是装饰。
      它一直带着 title="回到对话"，但从来没有 onclick —— 点下去毫无反应，
      属于「看得见、点不动」那一类。绑在最外层，侧栏重绘也不会丢。 */
   (function bindBrandHome() {

@@ -1,5 +1,5 @@
 [Unit]
-Description=Agent Team authenticated web service
+Description=AgentTeam authenticated web service
 After=network-online.target
 Wants=network-online.target
 

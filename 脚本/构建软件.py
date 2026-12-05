@@ -56,11 +56,11 @@ def copy_resources() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
     (OUT / "version.json").write_text(
-        '{\n  "name": "Agent Team",\n  "version": "%s",\n  "platform": "windows-x64"\n}\n' % VERSION,
+        '{\n  "name": "AgentTeam",\n  "version": "%s",\n  "platform": "windows-x64"\n}\n' % VERSION,
         encoding="utf-8",
     )
     (OUT / "首次使用.txt").write_text(
-        "Agent Team %s（Windows 10/11 64位）\n\n"
+        "AgentTeam %s（Windows 10/11 64位）\n\n"
         f"1. 双击 AgentTeam-{VERSION}-Setup.exe 开始安装。\n"
         "2. 默认安装到 D:\\AgentTeam；D 盘不可用或空间不足时自动选择可用空间最大的盘。\n"
         "3. 安装完成后自动创建桌面和开始菜单快捷方式，并启动程序。\n"
@@ -83,7 +83,7 @@ def make_archive() -> None:
     checksum = digest(ARCHIVE)
     ARCHIVE.with_suffix(".zip.sha256").write_text(f"{checksum}  {ARCHIVE.name}\n", encoding="ascii")
     (DIST / "构建信息.json").write_text(
-        '{\n  "name": "Agent Team",\n  "version": "%s",\n  "platform": "windows-x64",\n'
+        '{\n  "name": "AgentTeam",\n  "version": "%s",\n  "platform": "windows-x64",\n'
         '  "archive": "%s",\n  "bytes": %d,\n  "sha256": "%s"\n}\n'
         % (VERSION, ARCHIVE.name, ARCHIVE.stat().st_size, checksum),
         encoding="utf-8",
@@ -112,7 +112,7 @@ def build_installer() -> None:
     checksum = digest(INSTALLER)
     INSTALLER.with_suffix(".exe.sha256").write_text(f"{checksum}  {INSTALLER.name}\n", encoding="ascii")
     (DIST / "安装包信息.json").write_text(
-        '{\n  "name": "Agent Team",\n  "version": "%s",\n  "platform": "windows-x64",\n'
+        '{\n  "name": "AgentTeam",\n  "version": "%s",\n  "platform": "windows-x64",\n'
         '  "kind": "installer",\n  "archive": "%s",\n  "bytes": %d,\n  "sha256": "%s",\n'
         '  "default_install_dir": "D:\\\\AgentTeam"\n}\n'
         % (VERSION, INSTALLER.name, INSTALLER.stat().st_size, checksum),
@@ -138,7 +138,7 @@ def split_archive() -> None:
             (PARTS_DIR / name).write_bytes(chunk)
             parts.append({ "file": name, "bytes": len(chunk) })
     (PARTS_DIR / "parts.json").write_text(
-        '{\n  "name": "Agent Team",\n  "version": "%s",\n  "platform": "windows-x64",\n'
+        '{\n  "name": "AgentTeam",\n  "version": "%s",\n  "platform": "windows-x64",\n'
         '  "kind": "installer",\n  "archive": "%s",\n  "bytes": %d,\n  "sha256": "%s",\n  "parts": %s\n}\n'
         % (VERSION, INSTALLER.name, INSTALLER.stat().st_size, digest(INSTALLER),
            json.dumps(parts, ensure_ascii=False, indent=2)),

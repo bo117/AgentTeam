@@ -11,7 +11,7 @@
 
     .venv/Scripts/python 脚本/界面交互验证.py
 
-需要 8848 上有个在跑的Agent Team（`启动.py --serve`）。
+需要 8848 上有个在跑的AgentTeam（`启动.py --serve`）。
 
 ## 依赖
 
@@ -134,7 +134,7 @@ def main() -> int:
         # ---- 1. 没白屏 ----
         # >> 判据不能只看元素总数 <<
         # 试过 `querySelectorAll('*').length > 500`。
-        # Agent Team页面本来就精简（三百多个），阈值拍脑袋的结果是
+        # AgentTeam页面本来就精简（三百多个），阈值拍脑袋的结果是
         # **正常页面红、真白屏反而可能绿**。改查三个必须有结构点。
         查("页面有内容（不是白屏）",
           "(function(){"

@@ -21,7 +21,7 @@ const check = (name, pass, detail = '') => { results.push({ name, pass: Boolean(
     await page.waitForSelector('#input');
     if (await page.$('#ob-go')) await page.click('#ob-go');
     await new Promise(resolve => setTimeout(resolve, 200));
-    check('packaged frontend loads', (await page.title()) === 'Agent Team');
+    check('packaged frontend loads', (await page.title()) === 'AgentTeam');
     check('version is 0.7.3', await page.evaluate(async () => {
       const response = await fetch('/api/state?uid=package-test');
       const data = await response.json();

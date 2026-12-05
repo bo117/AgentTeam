@@ -192,8 +192,11 @@ class SystemMode:
 
         # --- 高危 -> 挂起等确认
         risk = gate.classify(action, params)
-        # 只读命令（ipconfig / dir / git status …）不弹确认，否则太烦且没意义
-        if action == "cmd.run" and gate.is_readonly_command(str(params.get("command", ""))):
+        # 只读命令（ipconfig / dir / git status …）不弹确认，否则太烦且没意义。
+        # 但「严格档」的定义就是所有命令都问 —— 这里必须让路，否则被降回 SAFE。
+        if (gate.mode != "strict"
+                and action == "cmd.run"
+                and gate.is_readonly_command(str(params.get("command", "")))):
             risk = Risk.SAFE
 
         if risk is Risk.HIGH:
@@ -209,7 +212,7 @@ class SystemMode:
             return AgentResult(text=pending.prompt(), mode=Mode.SYSTEM)
 
         # --- 执行（阻塞操作丢线程池）
-        result: OpResult = await asyncio.to_thread(dispatch, action, params)
+        result: OpResult = await self._dispatch_with_progress(ctx, action, params)
         gate.audit_append(action, params, "done" if result.ok else "fail")
 
         if not result.ok:
@@ -220,6 +223,67 @@ class SystemMode:
             files=result.files,
             mode=Mode.SYSTEM,
         )
+
+    # -------------------------------------------------------------- 执行（带进度）
+
+    @staticmethod
+    def _target_text(action: str, params: dict) -> str:
+        for key in ("command", "path", "target", "app", "name", "program"):
+            value = str(params.get(key) or "").strip()
+            if value:
+                return value[:200]
+        return ""
+
+    async def _dispatch_with_progress(self, ctx: ModeContext, action: str, params: dict) -> OpResult:
+        """执行动作并把 tool_start / tool_end 推给控制台。
+
+        以前系统模式是「闷头执行」：界面只看到最后一句结果，
+        执行详情面板也拿不到任何一步 —— 「后台进程」永远是空的。
+        进度走 ctx.on_progress（→ 回执 + WS），失败也发 tool_end，不留悬挂的「执行中」。
+        """
+        import time
+        import uuid
+
+        sink = getattr(ctx, "on_progress", None)
+        tool_id = f"sys-{uuid.uuid4().hex[:10]}"
+        target = self._target_text(action, params)
+        label = _DESC.get(action, action)
+        started = time.perf_counter()
+        if sink is not None:
+            try:
+                await sink({
+                    "kind": "tool_start",
+                    "id": tool_id,
+                    "name": action,
+                    "label": label,
+                    "text": f"{label}：{target}" if target else label,
+                })
+            except Exception:  # noqa: BLE001
+                sink = None
+        try:
+            result = await asyncio.to_thread(dispatch, action, params)
+        except Exception:
+            if sink is not None:
+                try:
+                    await sink({
+                        "kind": "tool_end", "id": tool_id, "name": action,
+                        "ok": False, "ms": int((time.perf_counter() - started) * 1000),
+                        "summary": "执行异常",
+                    })
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
+        if sink is not None:
+            try:
+                await sink({
+                    "kind": "tool_end", "id": tool_id, "name": action,
+                    "ok": bool(result.ok),
+                    "ms": int((time.perf_counter() - started) * 1000),
+                    "summary": (result.text or "")[:200],
+                })
+            except Exception:  # noqa: BLE001
+                pass
+        return result
 
     # -------------------------------------------------------------- 确认后执行
 
@@ -238,7 +302,7 @@ class SystemMode:
         gate = get_gate()
         log.info("执行已确认的高危动作 %s(%s)", action, params)
         try:
-            result: OpResult = await asyncio.to_thread(dispatch, action, params)
+            result: OpResult = await self._dispatch_with_progress(ctx, action, params)
         except BlockedError as exc:
             return AgentResult(text=str(exc), mode=Mode.SYSTEM, error="blocked")
         except Exception as exc:  # noqa: BLE001

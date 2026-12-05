@@ -35,6 +35,8 @@ uiautomation>=2.0
 pywin32>=306
 # 桌面窗口。不装也能跑，只是没有原生窗口，改用浏览器打开
 pywebview>=6.0
+# 工作区终端。不装时终端改用普通子进程
+pywinpty>=2.0; sys_platform == "win32"
 # MCP 接入（不装的话那块功能不可用，其余照常）
 mcp>=1.0
 

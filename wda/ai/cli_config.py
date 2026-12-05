@@ -143,7 +143,7 @@ def _write_codex(path: Path, *, base_url: str, api_key: str, model: str) -> str:
     lines += [
         "",
         "[model_providers.xiaoban-router]",
-        'name = "Agent Team本地路由"',
+        'name = "AgentTeam本地路由"',
         f'base_url = "{base_url.rstrip("/")}"',
         'wire_api = "chat"',
         f'env_key = "XIAOBAN_ROUTER_KEY"',

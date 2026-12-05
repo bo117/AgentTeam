@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: 「我换了个什么路径啊，他就直接搞不了了」）。
 #: 所以这里留一份线索，再加一条兜底搜索路径。
 TEMPLATE = r'''# -*- coding: utf-8 -*-
-# Agent Team —— 双击运行。
+# AgentTeam —— 双击运行。
 #
 # 这是自动生成的，不用改。改了下次启动会被覆盖回去。
 # 想改行为，去改下面 ROOT 指向的那个目录里的代码。
@@ -136,7 +136,7 @@ def main():
         # >> 不许静默退出 <<
         # 双击了没反应，用户分不清是「没装好」还是「点错了」。
         raise SystemExit(
-            "找不到Agent Team的项目目录。\n"
+            "找不到AgentTeam的项目目录。\n"
             "它原先在：%s\n"
             "如果项目挪过位置，把桌面上这个文件里的 ROOT_HINT 改成新路径即可。"
             % ROOT_HINT

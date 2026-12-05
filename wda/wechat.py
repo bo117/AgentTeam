@@ -190,7 +190,7 @@ def status(running_channels: list[str] | None = None) -> dict:
     if bound:
         # 官方通道优先：绑定过就算接上了（网关没跑的话说明白怎么办）
         headline = (f"微信已连接（{bound}）" if gateway_up
-                    else "微信已连接，但消息通道没在跑 —— 重新双击桌面「Agent Team」")
+                    else "微信已连接，但消息通道没在跑 —— 重新双击桌面「AgentTeam」")
     elif active:
         headline = f"{active[0].title} 已连接"
     elif enabled:

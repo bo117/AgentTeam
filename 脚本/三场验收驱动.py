@@ -1,6 +1,6 @@
 """三场验收：通过模型预检后，按深圳、成都、杭州的顺序逐场执行。
 
-供应商、地址、模型和凭据由 Agent Team 的配置或进程环境提供，不从聊天记录取值。
+供应商、地址、模型和凭据由 AgentTeam 的配置或进程环境提供，不从聊天记录取值。
 跑法：.venv/Scripts/python.exe 脚本/三场验收驱动.py [case ...]
 """
 from __future__ import annotations

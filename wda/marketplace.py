@@ -111,26 +111,48 @@ def snapshot() -> dict[str, Any]:
     }
 
 
-def _candidate_meta(prepared, limit: int = 12) -> list[dict[str, str]]:
-    """列出压缩包/仓库里可选装的技能，带标题，方便用户点选。"""
+def _candidate_meta(prepared, limit: int = 12) -> list[dict[str, Any]]:
+    """列出压缩包/仓库里可选装的技能，带标题和触发词。
+
+    触发词要在**装之前**给用户看：装完却不知道怎么唤醒它，
+    等于没装 —— 用户原话「装完了对话里用不上」。
+    """
 
     if prepared.path is None:
         return []
-    out: list[dict[str, str]] = []
+    out: list[dict[str, Any]] = []
     for subdir in prepared.subdirs[:limit]:
         folder = prepared.path / subdir if subdir else prepared.path
         title = ""
         version = ""
+        triggers: list[str] = []
+        meta: dict[str, Any] = {}
         try:
             meta, _ = _parse_manifest((folder / MANIFEST).read_text(encoding="utf-8"))
             title = str(meta.get("title") or meta.get("name") or "").strip()
             version = str(meta.get("version") or "").strip()
+            raw_trig = meta.get("triggers")
+            if isinstance(raw_trig, str):
+                import re as _re
+
+                triggers = [t for t in _re.split(r"[、,，;；\s]+", raw_trig) if t.strip()]
+            elif isinstance(raw_trig, (list, tuple)):
+                triggers = [str(t).strip() for t in raw_trig if str(t).strip()]
         except Exception:  # noqa: BLE001
             pass
+        if not triggers and not str(meta.get("always") or "").lower() in ("1", "true", "yes"):
+            # 社区技能多数不写 triggers。装完会用**技能名当唤醒词**（见 SkillStore 加载），
+            # 这里把同一规则回显给用户 —— 不然预览里永远提示「没有触发词」。
+            for cand in (title, str(meta.get("name") or ""), subdir.split("/")[-1] if subdir else ""):
+                c = str(cand or "").strip()
+                if c and (len(c) >= 3 or any("\u4e00" <= ch <= "\u9fff" for ch in c)) \
+                        and all(c.lower() != d.lower() for d in triggers):
+                    triggers.append(c)
         out.append({
             "subdir": subdir,
             "title": title or (subdir or "根目录"),
             "version": version,
+            "triggers": triggers[:6],
         })
     return out
 
@@ -152,9 +174,9 @@ def _drop_temp(prepared) -> None:
     if root is None:
         return
     try:
-        import shutil
+        from .skills import _rmtree
 
-        shutil.rmtree(root, ignore_errors=True)
+        _rmtree(root)
     except Exception as exc:  # noqa: BLE001
         log.debug("清理技能临时目录失败：%s", exc)
 
